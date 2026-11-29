@@ -17,8 +17,8 @@ MAX_SECONDS and downloads into a temporary folder that's deleted afterwards.
 import json
 import os
 import pathlib
+import shutil
 import sys
-import tempfile
 from urllib.parse import urlparse
 
 VIDEO_SITES = ("tiktok.com", "youtube.com", "youtu.be", "instagram.com")
@@ -111,7 +111,12 @@ def main(url: str, out_dir: str) -> None:
         fail("blocked_url")
     import yt_dlp
 
-    with tempfile.TemporaryDirectory(prefix="cookbook-video-") as tmp:
+    # Inside the job's folder, which the server deletes even when it has to
+    # kill this script (a temporary folder of its own was left behind then).
+    download = pathlib.Path(out_dir) / "download"
+    download.mkdir(exist_ok=True)
+    try:
+        tmp = str(download)
         opts = {
             "outtmpl": f"{tmp}/video.%(ext)s",
             # One file with picture and sound: there's no ffmpeg on this server to merge.
@@ -124,6 +129,9 @@ def main(url: str, out_dir: str) -> None:
             "match_filter": yt_dlp.utils.match_filter_func(f"duration <= {MAX_SECONDS}"),
             "socket_timeout": 15,
             "cachedir": False,
+            # Only these sites' own extractors: never the generic one, which
+            # would fetch whatever a redirect or link shim points at.
+            "allowed_extractors": ["youtube.*", "tiktok.*", "instagram.*"],
         }
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:
@@ -137,6 +145,8 @@ def main(url: str, out_dir: str) -> None:
         video = str(files[0])
         transcript, language = transcribe(video)
         sheets = contact_sheets(video, pathlib.Path(out_dir))
+    finally:
+        shutil.rmtree(download, ignore_errors=True)
 
     print(
         json.dumps(
