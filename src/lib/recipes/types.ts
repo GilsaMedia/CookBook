@@ -59,6 +59,8 @@ export type RecipeDetail = Omit<
   dishRole: DishRole | null;
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];
+  /** The recipe's book (absent in the demo). */
+  bookId?: string;
 };
 
 export type Library = {

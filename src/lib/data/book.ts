@@ -2,6 +2,7 @@ import { supabase } from "@/lib/supabase/client";
 import type { Database } from "@/lib/supabase/database.types";
 import type { ImportedRecipe } from "@/lib/ai/schema";
 import { pickMembership } from "./current-book";
+import { myId } from "./me";
 
 type Role = Database["public"]["Enums"]["member_role"];
 
@@ -20,6 +21,7 @@ export async function getCurrentBook(): Promise<CurrentBook | null> {
   const { data, error } = await db
     .from("book_members")
     .select("book_id, role, can_publish, books(name)")
+    .eq("user_id", (await myId()) ?? "")
     .is("revoked_at", null)
     .order("created_at");
   if (error) throw error;

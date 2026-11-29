@@ -12,3 +12,12 @@ export function cardMeta(categoryName: string | null, totalMinutes: number | nul
     .filter(Boolean)
     .join(" · ");
 }
+
+/** A link's site name ("example.com"), or the link itself when it doesn't parse. */
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
+  }
+}

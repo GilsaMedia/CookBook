@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { useAccess } from "@/components/auth/AuthProvider";
+import { useAccess, useSession } from "@/components/auth/AuthProvider";
 import { getCurrentBook } from "@/lib/data/book";
 import { addToTray, getTray } from "@/lib/data/meals";
 import { isDemo } from "@/lib/demo";
@@ -15,6 +15,8 @@ type Tray = {
   label: string;
   /** Whether a recipe is already in the active meal. */
   has: (recipeId: string) => boolean;
+  /** The book whose tray this is: the one chosen on this device. */
+  bookId: string | null;
   /** Owners and contributors plan meals; viewers only look. */
   canPlan: boolean;
   add: (recipeId: string) => Promise<void>;
@@ -26,6 +28,7 @@ const TrayContext = createContext<Tray>({
   count: 0,
   label: "",
   has: () => false,
+  bookId: null,
   canPlan: false,
   add: async () => {},
   refresh: () => {},
@@ -39,42 +42,55 @@ export function useTray() {
 export function TrayProvider({ children }: { children: ReactNode }) {
   const access = useAccess();
   const approved = access?.status === "approved";
-  const [book, setBook] = useState<{ id: string; canPlan: boolean } | null>(null);
-  const [tray, setTray] = useState<{
+  const userId = useSession()?.user.id ?? null;
+  // Each is kept with whose it is: after signing out and in as someone
+  // else, the previous person's book and tray are never shown.
+  const [loadedBook, setBook] = useState<{ for: string; id: string; canPlan: boolean } | null>(
+    null,
+  );
+  const book = approved && loadedBook?.for === userId ? loadedBook : null;
+  const [loadedTray, setTray] = useState<{
+    for: string;
     id: string | null;
     count: number;
     label: string;
     recipeIds: Set<string>;
-  }>({ id: null, count: 0, label: "", recipeIds: new Set() });
+  } | null>(null);
+  const tray =
+    book && loadedTray?.for === book.id
+      ? loadedTray
+      : { id: null, count: 0, label: "", recipeIds: new Set<string>() };
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    if (isDemo || !approved) return;
+    if (isDemo || !approved || !userId) return;
     let live = true;
     getCurrentBook().then(
-      (b) => live && b && setBook({ id: b.id, canPlan: b.role !== "viewer" }),
+      (b) => live && b && setBook({ for: userId, id: b.id, canPlan: b.role !== "viewer" }),
       () => {},
     );
     return () => {
       live = false;
     };
-  }, [approved]);
+  }, [approved, userId]);
 
   useEffect(() => {
     if (!book) return;
+    const bookId = book.id;
     let live = true;
-    getTray(book.id).then(
+    getTray(bookId).then(
       (t) =>
         live &&
         setTray(
           t
             ? {
+                for: bookId,
                 id: t.id,
                 count: t.count,
                 label: mealLabel(t.title, t.date),
                 recipeIds: new Set(t.recipeIds),
               }
-            : { id: null, count: 0, label: "", recipeIds: new Set() },
+            : { for: bookId, id: null, count: 0, label: "", recipeIds: new Set() },
         ),
       () => {},
     );
@@ -99,6 +115,7 @@ export function TrayProvider({ children }: { children: ReactNode }) {
         count: tray.count,
         label: tray.label,
         has: (recipeId: string) => tray.recipeIds.has(recipeId),
+        bookId: book?.id ?? null,
         canPlan: !!book?.canPlan,
         add,
         refresh,

@@ -4,6 +4,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import type { Exclusion, ImageCredit, Library, RecipeDetail } from "@/lib/recipes/types";
 import { assembleLibrary, assembleRecipe } from "./assemble";
 import { pickMembership } from "./current-book";
+import { myId } from "./me";
 import { allRows } from "./paged";
 
 const IMAGE_BUCKET = "recipe-images";
@@ -22,6 +23,7 @@ async function currentBook(db: Db) {
   const { data, error } = await db
     .from("book_members")
     .select("book_id, role, books(name)")
+    .eq("user_id", (await myId()) ?? "")
     .is("revoked_at", null)
     .order("created_at");
   if (error) throw error;
@@ -167,7 +169,7 @@ export async function supabaseRecipe(id: string): Promise<RecipeDetail | null> {
   ]);
   for (const r of [ingredients, steps]) if (r.error) throw r.error;
 
-  return assembleRecipe({
+  const detail = assembleRecipe({
     recipe,
     categoryName: recipe.categories?.name ?? null,
     ingredients: ingredients.data ?? [],
@@ -176,4 +178,5 @@ export async function supabaseRecipe(id: string): Promise<RecipeDetail | null> {
     imageUrl: images.urls.get(id) ?? null,
     imageCredit: images.credits.get(id) ?? null,
   });
+  return { ...detail, bookId: recipe.book_id };
 }

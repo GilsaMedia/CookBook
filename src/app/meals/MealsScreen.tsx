@@ -9,14 +9,7 @@ import { he } from "@/i18n/he";
 import { getCurrentBook } from "@/lib/data/book";
 import { bookPeople, deleteMeal, listMeals, openMeal, type MealSummary } from "@/lib/data/meals";
 import { isDemo } from "@/lib/demo";
-import {
-  defaultTitle,
-  fullDate,
-  mealLabel,
-  nextFriday,
-  titleToStore,
-  toIsoDate,
-} from "@/lib/meals/format";
+import { fullDate, mealLabel, nextFriday, titleToStore, toIsoDate } from "@/lib/meals/format";
 import { MealPage } from "./MealPage";
 import { MealView } from "./MealView";
 

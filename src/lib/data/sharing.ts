@@ -238,11 +238,13 @@ export async function acceptShare(
  * Brings followed books up to date: recipes their owners added since are
  * copied in (with their photos). Resolves with who added how many.
  */
-export async function syncSharedBooks(): Promise<{ senderName: string; added: number }[]> {
+export async function syncSharedBooks(): Promise<
+  { shareId: string; senderName: string; added: number }[]
+> {
   const { data, error } = await supabase().rpc("sync_shared_books");
   if (error || !data?.length) return [];
   for (const row of data) await copySharedPhotos(row.share_id);
-  return data.map((r) => ({ senderName: r.sender_name, added: r.added }));
+  return data.map((r) => ({ shareId: r.share_id, senderName: r.sender_name, added: r.added }));
 }
 
 /**
@@ -263,25 +265,53 @@ export async function copySharedPhotos(
     byRecipe.set(row.from_recipe_id, [...(byRecipe.get(row.from_recipe_id) ?? []), row]);
   const groups = [...byRecipe.entries()];
   let done = 0;
+  // A recipe's photos are marked done only when every one of them copied:
+  // done ends the read access to the originals, so a failed copy would be
+  // lost for good. On a failure the ones that did copy are taken back, and
+  // the next sync tries the recipe again from the start.
   const copyOne = async ([fromId, rows]: (typeof groups)[number]) => {
-    const hasPhotos = rows.some((r) => r.storage_path);
-    for (const row of rows) {
-      if (!row.storage_path) continue;
-      const ext = row.storage_path.split(".").pop() ?? "jpg";
+    const photos = rows.filter((r) => r.storage_path);
+    const made: { path: string; id: string }[] = [];
+    let ok = true;
+    for (const row of photos) {
+      const ext = row.storage_path!.split(".").pop() ?? "jpg";
       const path = `${row.to_book_id}/${row.to_recipe_id}/shared-${crypto.randomUUID()}.${ext}`;
-      const copied = await db.storage.from("recipe-images").copy(row.storage_path, path);
-      if (copied.error) continue;
-      const { error: rowError } = await db.from("recipe_images").insert({
-        recipe_id: row.to_recipe_id,
-        book_id: row.to_book_id,
-        storage_path: path,
-        position: row.position ?? 0,
-        credit_name: row.credit_name,
-        credit_url: row.credit_url,
-      });
-      if (rowError) await db.storage.from("recipe-images").remove([path]);
+      const copied = await db.storage.from("recipe-images").copy(row.storage_path!, path);
+      if (copied.error) {
+        ok = false;
+        break;
+      }
+      const { data: image, error: rowError } = await db
+        .from("recipe_images")
+        .insert({
+          recipe_id: row.to_recipe_id,
+          book_id: row.to_book_id,
+          storage_path: path,
+          position: row.position ?? 0,
+          credit_name: row.credit_name,
+          credit_url: row.credit_url,
+        })
+        .select("id")
+        .single();
+      if (rowError) {
+        await db.storage.from("recipe-images").remove([path]);
+        ok = false;
+        break;
+      }
+      made.push({ path, id: image.id });
     }
-    if (hasPhotos)
+    if (!ok) {
+      if (made.length) {
+        await db
+          .from("recipe_images")
+          .delete()
+          .in(
+            "id",
+            made.map((m) => m.id),
+          );
+        await db.storage.from("recipe-images").remove(made.map((m) => m.path));
+      }
+    } else if (photos.length)
       await db.rpc("share_photos_done", { p_share: shareId, p_from_recipe_ids: [fromId] });
     onProgress?.(++done, groups.length);
   };

@@ -17,6 +17,9 @@ export type PickMode = {
   onCancel: () => void;
   /** Recipes already in the meal: shown, but not pickable. */
   taken: Set<string>;
+  /** A pick is on its way (or the meal is loading): cards wait. */
+  busy?: boolean;
+  error?: string;
 };
 
 /** Results follow the keyboard within this many ms (PRD §5.1 asks for ≤150). */
@@ -103,6 +106,11 @@ export function LibraryView({
             {he.meals.pickCancel}
           </button>
         </div>
+      )}
+      {pick?.error && (
+        <p role="alert" className="text-sm font-medium text-red-700">
+          {pick.error}
+        </p>
       )}
       {heroCard}
       <div role="search" className={heroCard ? "relative z-10 -mt-12 px-3" : undefined}>
@@ -198,7 +206,7 @@ export function LibraryView({
               {pick ? (
                 <button
                   type="button"
-                  disabled={pick.taken.has(r.id)}
+                  disabled={pick.taken.has(r.id) || pick.busy}
                   onClick={() => pick.onPick(r)}
                   className="press relative flex h-full w-full flex-col overflow-hidden rounded-2xl bg-white text-start shadow-sm ring-1 ring-rule disabled:opacity-50"
                 >

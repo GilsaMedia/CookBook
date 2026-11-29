@@ -36,7 +36,9 @@ export function LibraryScreen() {
     );
   }, [isAdmin]);
 
-  const [synced, setSynced] = useState<{ senderName: string; added: number }[]>([]);
+  const [synced, setSynced] = useState<{ shareId: string; senderName: string; added: number }[]>(
+    [],
+  );
 
   useEffect(() => {
     if (isDemo) return;
@@ -114,7 +116,7 @@ export function LibraryScreen() {
       )}
       {synced.map((n) => (
         <p
-          key={n.senderName}
+          key={n.shareId}
           role="status"
           className="rounded-2xl bg-accent/10 px-4 py-3 font-semibold"
         >
@@ -173,15 +175,34 @@ function usePickMode(): PickMode | undefined {
   const tray = useTray();
   const mealId = params.get("meal") ?? params.get("add");
   const itemId = params.get("pick");
-  const [meal, setMeal] = useState<Meal | null>(null);
+  const [loaded, setLoaded] = useState<{ for: string; meal: Meal | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const meal = loaded?.for === mealId ? loaded.meal : undefined;
 
   useEffect(() => {
     if (!mealId) return;
-    getMeal(mealId).then(setMeal, () => {});
+    let live = true;
+    getMeal(mealId).then(
+      (m) => live && setLoaded({ for: mealId, meal: m }),
+      () => live && setLoaded({ for: mealId, meal: null }),
+    );
+    return () => {
+      live = false;
+    };
   }, [mealId]);
 
   return useMemo(() => {
-    if (!mealId || !meal) return undefined;
+    if (!mealId) return undefined;
+    // Still loading, or gone: the cards don't open recipes meanwhile.
+    if (!meal)
+      return {
+        label: meal === null ? he.meals.notFound : he.common.loading,
+        onCancel: () => router.push("/meals"),
+        taken: new Set<string>(),
+        busy: true,
+        onPick: () => {},
+      };
     const back = () => router.push(`/meals?id=${meal.id}`);
     const item = itemId ? meal.items.find((i) => i.id === itemId) : undefined;
     return {
@@ -191,14 +212,24 @@ function usePickMode(): PickMode | undefined {
       onCancel: back,
       // A dish goes into a meal once (the one being swapped out can stay).
       taken: new Set(meal.items.filter((i) => i.id !== itemId).map((i) => i.recipeId)),
+      busy,
+      error,
       onPick: async (recipe) => {
-        const servings = await recipeServings(recipe.id);
-        if (item) await swapItem(item.id, recipe.id, servings);
-        else if (meal.status === "draft") await addToTray(recipe.id);
-        else await addItem(meal, recipe.id, servings);
-        tray.refresh();
-        back();
+        if (busy) return;
+        setBusy(true);
+        setError(undefined);
+        try {
+          const servings = await recipeServings(recipe.id);
+          if (item) await swapItem(item.id, recipe.id, servings);
+          else if (meal.status === "draft") await addToTray(recipe.id);
+          else await addItem(meal, recipe.id, servings);
+          tray.refresh();
+          back();
+        } catch {
+          setError(he.meals.failed);
+          setBusy(false);
+        }
       },
     };
-  }, [mealId, meal, itemId, router, tray]);
+  }, [mealId, meal, itemId, router, tray, busy, error]);
 }
