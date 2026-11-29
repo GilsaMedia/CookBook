@@ -4,6 +4,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import type { Exclusion, ImageCredit, Library, RecipeDetail } from "@/lib/recipes/types";
 import { assembleLibrary, assembleRecipe } from "./assemble";
 import { pickMembership } from "./current-book";
+import { allRows } from "./paged";
 
 const IMAGE_BUCKET = "recipe-images";
 // Signed image links last an hour; screens reload data when opened.
@@ -53,14 +54,14 @@ async function exclusions(db: Db, bookId: string): Promise<Exclusion[]> {
  * and the credit of a photo that came from the web.
  */
 async function firstImages(db: Db, bookId: string, recipeIds?: string[]) {
-  let query = db
-    .from("recipe_images")
-    .select("recipe_id, storage_path, credit_name, credit_url")
-    .eq("book_id", bookId)
-    .order("position");
-  if (recipeIds) query = query.in("recipe_id", recipeIds);
-  const { data, error } = await query;
-  if (error) throw error;
+  const data = await allRows((from, to) => {
+    let query = db
+      .from("recipe_images")
+      .select("recipe_id, storage_path, credit_name, credit_url")
+      .eq("book_id", bookId);
+    if (recipeIds) query = query.in("recipe_id", recipeIds);
+    return query.order("position").order("id").range(from, to);
+  });
 
   const first = new Map<string, string>();
   const urls = new Map<string, string>();
@@ -77,10 +78,14 @@ async function firstImages(db: Db, bookId: string, recipeIds?: string[]) {
   }
   if (first.size === 0) return { urls, credits };
 
-  const { data: signed } = await db.storage
-    .from(IMAGE_BUCKET)
-    .createSignedUrls([...first.values()], IMAGE_TTL_SECONDS);
-  const byPath = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
+  const paths = [...first.values()];
+  const byPath = new Map<string | null, string>();
+  for (let i = 0; i < paths.length; i += 100) {
+    const { data: signed } = await db.storage
+      .from(IMAGE_BUCKET)
+      .createSignedUrls(paths.slice(i, i + 100), IMAGE_TTL_SECONDS);
+    for (const s of signed ?? []) if (s.signedUrl) byPath.set(s.path, s.signedUrl);
+  }
   for (const [recipeId, path] of first) {
     const url = byPath.get(path);
     if (url) urls.set(recipeId, url);
@@ -97,23 +102,42 @@ export async function supabaseLibrary(): Promise<Library> {
   const book = await currentBook(db);
   if (!book) return { bookName: null, categories: [], recipes: [] };
 
+  // A large book has well over 1,000 ingredients: read every page.
   const [categories, recipes, ingredients, rules, images] = await Promise.all([
-    db.from("categories").select("id, name, position").eq("book_id", book.id),
-    db.from("recipes").select(RECIPE_COLUMNS).eq("book_id", book.id).eq("status", "approved"),
-    db
-      .from("ingredients")
-      .select("id, recipe_id, display_text, canonical_name, optional, position")
-      .eq("book_id", book.id),
+    allRows((from, to) =>
+      db
+        .from("categories")
+        .select("id, name, position")
+        .eq("book_id", book.id)
+        .order("id")
+        .range(from, to),
+    ),
+    allRows((from, to) =>
+      db
+        .from("recipes")
+        .select(RECIPE_COLUMNS)
+        .eq("book_id", book.id)
+        .eq("status", "approved")
+        .order("id")
+        .range(from, to),
+    ),
+    allRows((from, to) =>
+      db
+        .from("ingredients")
+        .select("id, recipe_id, display_text, canonical_name, optional, position")
+        .eq("book_id", book.id)
+        .order("id")
+        .range(from, to),
+    ),
     exclusions(db, book.id),
     firstImages(db, book.id),
   ]);
-  for (const r of [categories, recipes, ingredients]) if (r.error) throw r.error;
 
   const library = assembleLibrary({
     bookName: book.name,
-    categories: categories.data ?? [],
-    recipes: recipes.data ?? [],
-    ingredients: ingredients.data ?? [],
+    categories,
+    recipes,
+    ingredients,
     exclusions: rules,
     images: images.urls,
   });
