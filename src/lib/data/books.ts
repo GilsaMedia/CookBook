@@ -4,7 +4,14 @@ import type { Database } from "@/lib/supabase/database.types";
 type Role = Database["public"]["Enums"]["member_role"];
 
 export type BookSummary = { id: string; name: string; role: Role };
-export type BookMember = { userId: string; name: string | null; email: string | null };
+export type BookMember = {
+  userId: string;
+  name: string | null;
+  email: string | null;
+  role: Role;
+  /** When they joined the book (ISO). */
+  joinedAt: string;
+};
 
 /** Thrown with the database's guard message (book_limit, bad_name, …). */
 export class BookError extends Error {}
@@ -41,15 +48,18 @@ export async function renameBook(id: string, name: string) {
 export async function bookMembers(bookId: string): Promise<BookMember[]> {
   const { data, error } = await supabase()
     .from("book_members")
-    .select("user_id, role, profiles!book_members_user_id_fkey(display_name, email)")
+    .select("user_id, role, created_at, profiles!book_members_user_id_fkey(display_name, email)")
     .eq("book_id", bookId)
     .neq("role", "owner")
-    .is("revoked_at", null);
+    .is("revoked_at", null)
+    .order("created_at");
   if (error) throw error;
   return data.map((m) => ({
     userId: m.user_id,
     name: m.profiles?.display_name ?? null,
     email: m.profiles?.email ?? null,
+    role: m.role,
+    joinedAt: m.created_at,
   }));
 }
 

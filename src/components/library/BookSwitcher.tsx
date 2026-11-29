@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { he } from "@/i18n/he";
 import { BookError, createBook, listBooks, renameBook, type BookSummary } from "@/lib/data/books";
@@ -135,6 +136,14 @@ export function BookSwitcher({
                   </button>
                 )}
               </div>
+              {isOwner && (
+                <Link
+                  href="/book"
+                  className="press flex h-11 items-center justify-center rounded-xl font-semibold text-accent"
+                >
+                  {he.bookSettings.entry}
+                </Link>
+              )}
             </>
           ) : (
             <form onSubmit={submit} className="flex flex-col gap-2">

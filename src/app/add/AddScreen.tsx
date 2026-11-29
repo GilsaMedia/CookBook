@@ -34,6 +34,8 @@ export function AddScreen() {
   if (loaded === null) return <p className="py-16 text-center text-muted">{he.common.loading}</p>;
   if (loaded === "error") return <Notice title={he.importer.title} text={he.common.loadFailed} />;
   if (!loaded.book) return <Notice title={he.importer.title} text={he.importer.noBook} />;
+  if (loaded.book.role === "viewer")
+    return <Notice title={he.importer.title} text={he.importer.viewerOnly} />;
 
   if (imported) {
     return (
