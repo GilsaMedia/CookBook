@@ -104,7 +104,8 @@ test("who sees the book: each person's role and since when; taking someone out",
   // Taking someone out asks once more, then they're out at once.
   await row.getByRole("button", { name: "הוצאה מהספר" }).click();
   await row.getByRole("button", { name: "להוציא? לחיצה נוספת" }).click();
-  await expect(page.getByRole("status")).toHaveText(`${viewer} כבר לא רואה את הספר.`);
+  // New accounts are named after their email until they choose a name.
+  await expect(page.getByRole("status")).toHaveText(`${viewer.split("@")[0]} כבר לא רואה את הספר.`);
   await expect(page.getByRole("listitem").filter({ hasText: viewer })).toHaveCount(0);
   const { data: membership } = await admin()
     .from("book_members")
