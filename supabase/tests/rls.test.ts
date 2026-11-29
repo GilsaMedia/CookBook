@@ -336,8 +336,9 @@ describe("roles inside a shared book", () => {
   let approved: { id: string; image: string };
   let pending: { id: string; image: string };
 
+  // People join through an invitation (accept_share); set up directly here.
   const join = (user: TestUser, role: "viewer" | "contributor") =>
-    owner.client
+    admin()
       .from("book_members")
       .insert({ book_id: owner.bookId, user_id: user.id, role, invited_by: owner.id });
 
