@@ -3,7 +3,15 @@
  * crafted `?next=` can't send someone to another site after signing in.
  */
 export function safeNext(next: string | null | undefined): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) {
+  if (
+    !next ||
+    !next.startsWith("/") ||
+    next.startsWith("//") ||
+    next.startsWith("/\\") ||
+    // URL parsing drops tabs and line breaks: "/\t/evil.com" means "//evil.com".
+    // eslint-disable-next-line no-control-regex -- control characters are the point
+    /[\u0000-\u001f\u007f]/.test(next)
+  ) {
     return "/";
   }
   const path = next.split(/[?#]/)[0];
