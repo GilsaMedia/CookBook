@@ -73,11 +73,13 @@ export async function readDocx(bytes: Uint8Array): Promise<Paragraph[]> {
     const textOf = (fragment: string) =>
       unxml(
         fragment
-          .replace(/<w:tab\/>/g, " ")
+          // Tabs and breaks become characters the match below keeps; spaces in
+          // the XML itself (between attributes) are not the document's text.
+          .replace(/<w:tab\/>/g, "\t")
           .replace(/<w:br\/>/g, "\n")
           .replace(/<w:instrText\b[\s\S]*?<\/w:instrText>/g, "")
-          .match(/<w:t(?:\s[^>]*)?>[^<]*<\/w:t>|\n| /g)
-          ?.map((t) => (t.startsWith("<") ? t.replace(/<[^>]+>/g, "") : t))
+          .match(/<w:t(?:\s[^>]*)?>[^<]*<\/w:t>|\n|\t/g)
+          ?.map((t) => (t.startsWith("<") ? t.replace(/<[^>]+>/g, "") : t === "\t" ? " " : t))
           .join("") ?? "",
       );
     const links: Paragraph["links"] = [];

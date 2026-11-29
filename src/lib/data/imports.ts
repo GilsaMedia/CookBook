@@ -1,6 +1,7 @@
 import { importedRecipeSchema, type ImportedRecipe } from "@/lib/ai/schema";
 import { NAVIGATION } from "@/lib/import/document";
 import type { ImportEntry, ParsedCollection } from "@/lib/import/types";
+import { hostOf } from "@/lib/recipes/format";
 import { supabase } from "@/lib/supabase/client";
 import type { Database } from "@/lib/supabase/database.types";
 import { importSourceImage, type CurrentBook } from "./book";
@@ -53,15 +54,28 @@ export async function getJob(id: string): Promise<ImportJob> {
   return data;
 }
 
-/** The book's last saved import that left recipes unread, if any. */
+/**
+ * The book's last saved import that still has recipes it couldn't read,
+ * if any. By its items, not its `failed` count: recipes saved as written
+ * stay counted there, and the offer to retry them kept coming back.
+ */
 export async function getRetryableJob(bookId: string): Promise<ImportJob | null> {
-  const { data, error } = await supabase()
+  const db = supabase();
+  const { data: items, error: itemsError } = await db
+    .from("import_items")
+    .select("job_id")
+    .eq("book_id", bookId)
+    .eq("status", "failed")
+    .limit(1000);
+  if (itemsError) throw itemsError;
+  const jobIds = [...new Set(items.map((i) => i.job_id))];
+  if (jobIds.length === 0) return null;
+  const { data, error } = await db
     .from("import_jobs")
     .select(JOB_COLUMNS)
-    .eq("book_id", bookId)
+    .in("id", jobIds)
     .eq("status", "imported")
     .neq("format", "photos")
-    .gt("failed", 0)
     .order("created_at", { ascending: false })
     .limit(1);
   if (error) throw error;
@@ -242,32 +256,53 @@ export async function saveBatch(
 ): Promise<number> {
   const db = supabase();
 
-  // Categories: existing by name, new ones created in the mapping's order.
-  const categoryId = new Map(book.categories.map((c) => [c.name, c.id]));
-  const wanted = [...new Set(results.map((r) => r.entry.category).filter((c): c is string => !!c))];
-  const missing = wanted.filter((name) => !categoryId.has(name));
-  if (missing.length) {
-    const start = book.categories.length + 1;
-    const { data, error } = await db
+  // Categories by name: ones another try (or the book) already has are
+  // found, not created twice. Names are cut to what the column holds.
+  const categoryName = (name: string | null | undefined) =>
+    name?.trim().slice(0, CATEGORY_MAX) || null;
+  const wanted = [
+    ...new Set(results.map((r) => categoryName(r.entry.category)).filter((c): c is string => !!c)),
+  ];
+  const categoryId = new Map<string, string>();
+  if (wanted.length) {
+    const { data: have, error: haveError } = await db
       .from("categories")
-      .insert(missing.map((name, i) => ({ book_id: book.id, name, position: start + i })))
-      .select("id, name");
-    if (error) throw error;
-    for (const c of data) categoryId.set(c.name, c.id);
+      .select("id, name, position")
+      .eq("book_id", book.id);
+    if (haveError) throw haveError;
+    for (const c of have) categoryId.set(c.name, c.id);
+    const missing = wanted.filter((name) => !categoryId.has(name));
+    if (missing.length) {
+      const start = Math.max(0, ...have.map((c) => c.position)) + 1;
+      const { error } = await db.from("categories").upsert(
+        missing.map((name, i) => ({ book_id: book.id, name, position: start + i })),
+        { onConflict: "book_id,name", ignoreDuplicates: true },
+      );
+      if (error) throw error;
+      const { data, error: readError } = await db
+        .from("categories")
+        .select("id, name")
+        .eq("book_id", book.id)
+        .in("name", missing);
+      if (readError) throw readError;
+      for (const c of data) categoryId.set(c.name, c.id);
+    }
   }
 
-  const toSave = results.map((r) => ({ ...r, newId: crypto.randomUUID() }));
-  const total = toSave.length;
+  // Each recipe takes its import item's id, and items are marked saved as
+  // soon as their recipes are in: saving again after a failure or a reload
+  // adds nothing twice.
+  const total = results.length;
   let done = 0;
-  for (let i = 0; i < toSave.length; i += 50) {
-    const chunk = toSave.slice(i, i + 50);
-    const recipes = chunk.map(({ newId, entry, recipe, source }) => ({
-      id: newId,
+  for (let i = 0; i < results.length; i += 50) {
+    const chunk = results.slice(i, i + 50);
+    const recipes = chunk.map(({ id, entry, recipe, source }) => ({
+      id,
       book_id: book.id,
-      category_id: entry.category ? (categoryId.get(entry.category) ?? null) : null,
+      category_id: categoryId.get(categoryName(entry.category) ?? "") ?? null,
       title: (recipe?.title || entry.title || "מתכון").slice(0, 200),
       status: "approved" as const,
-      source_url: source?.url ?? entry.sourceUrl,
+      source_url: webLink(source?.url ?? entry.sourceUrl),
       source_name: source?.name ?? entry.sourceName,
       servings: recipe?.servings ?? null,
       prep_time: recipe?.prep_time ?? null,
@@ -279,19 +314,25 @@ export async function saveBatch(
       uses_stovetop: recipe?.uses_stovetop ?? false,
       make_ahead: recipe?.make_ahead ?? false,
     }));
-    const { error } = await db.from("recipes").insert(recipes);
+    const { data: inserted, error } = await db
+      .from("recipes")
+      .upsert(recipes, { onConflict: "id", ignoreDuplicates: true })
+      .select("id");
     if (error) throw error;
-    const ingredients = chunk.flatMap(({ newId, recipe }) =>
+    // Only recipes new this time get their ingredients and steps.
+    const fresh = new Set(inserted.map((r) => r.id));
+    const added = chunk.filter((c) => fresh.has(c.id));
+    const ingredients = added.flatMap(({ id, recipe }) =>
       (recipe?.ingredients ?? []).map((ing, position) => ({
-        recipe_id: newId,
+        recipe_id: id,
         book_id: book.id,
         position,
         ...ing,
       })),
     );
-    const steps = chunk.flatMap(({ newId, recipe }) =>
+    const steps = added.flatMap(({ id, recipe }) =>
       (recipe?.steps ?? []).map((text, position) => ({
-        recipe_id: newId,
+        recipe_id: id,
         book_id: book.id,
         position,
         text,
@@ -307,39 +348,46 @@ export async function saveBatch(
         .delete()
         .in(
           "id",
-          chunk.map((c) => c.newId),
+          added.map((c) => c.id),
         );
       throw ing.error ?? st.error;
     }
+    await markItems(
+      chunk.map((c) => c.id),
+      "saved",
+    );
     done += chunk.length;
     onProgress(done, total);
   }
+  // Saved: leaving during the photos doesn't bring the review back.
+  await db.from("import_jobs").update({ status: "imported" }).eq("id", jobId);
 
   // The source page's photo, else one found on the web, with its credit;
   // best effort and a few at a time.
-  const photos = toSave
+  const photos = results
     .filter(({ source, photo }) => source?.image || photo?.image)
-    .map(({ newId, source, photo }) => () => {
+    .map(({ id, source, photo }) => () => {
       if (source?.image)
-        return importSourceImage(book.id, newId, source.image, {
-          name: source.name || new URL(source.url).hostname,
+        return importSourceImage(book.id, id, source.image, {
+          name: source.name || hostOf(source.url),
           url: source.url,
         });
-      return importSourceImage(book.id, newId, photo!.image, {
+      return importSourceImage(book.id, id, photo!.image, {
         name: photo!.site,
         url: photo!.page,
       });
     });
   for (let i = 0; i < photos.length; i += 4)
     await Promise.all(photos.slice(i, i + 4).map((p) => p()));
-
-  await markItems(
-    results.map((r) => r.id),
-    "saved",
-  );
-  await db.from("import_jobs").update({ status: "imported" }).eq("id", jobId);
   return total;
 }
+
+/** Category names hold at most 80 characters (the column's check). */
+const CATEGORY_MAX = 80;
+
+/** A web link the database accepts as a source, or null. */
+const webLink = (url: string | null | undefined) =>
+  url && /^https?:\/\//i.test(url.trim()) ? url.trim() : null;
 
 /** Marks items skipped or saved, so the job's history is honest and a retry skips them. */
 async function markItems(ids: string[], status: "skipped" | "saved") {
