@@ -2,6 +2,7 @@ import { supabase } from "@/lib/supabase/client";
 import {
   buildShoppingList,
   DEFAULT_PANTRY,
+  keyOf,
   mergeMarks,
   type Dish,
   type IngredientLine,
@@ -9,6 +10,7 @@ import {
   type Marks,
 } from "@/lib/shopping";
 import { getMeal, type Meal } from "./meals";
+import { allRows } from "./paged";
 
 /**
  * The stored shopping list of a meal (migration 20261126150000_shopping):
@@ -26,7 +28,12 @@ export type MealList = {
   list: ShoppingList;
 };
 
-/** The meal's dishes and their ingredient lines, and the book's pantry. */
+/**
+ * The meal's dishes and their ingredient lines, and the book's pantry.
+ * `complete`: every dish's recipe is visible to this user. A contributor's
+ * recipe that isn't approved yet is hidden from the others; a list built
+ * without it would drop its items.
+ */
 async function mealInputs(meal: Meal) {
   const db = supabase();
   const ids = [...new Set(meal.items.map((i) => i.recipeId))];
@@ -35,18 +42,22 @@ async function mealInputs(meal: Meal) {
       ? db.from("recipes").select("id, servings").in("id", ids)
       : Promise.resolve({ data: [], error: null }),
     ids.length
-      ? db
-          .from("ingredients")
-          .select(
-            "recipe_id, display_text, canonical_name, quantity, unit, section, optional, position",
-          )
-          .in("recipe_id", ids)
-          .order("position")
-      : Promise.resolve({ data: [], error: null }),
+      ? allRows((from, to) =>
+          db
+            .from("ingredients")
+            .select(
+              "recipe_id, display_text, canonical_name, quantity, unit, section, optional, position",
+            )
+            .in("recipe_id", ids)
+            .order("position")
+            .order("id")
+            .range(from, to),
+        )
+      : Promise.resolve([]),
     db.from("books").select("pantry").eq("id", meal.bookId).maybeSingle(),
   ]);
   if (recipes.error) throw recipes.error;
-  if (ingredients.error) throw ingredients.error;
+  if (book.error) throw book.error;
   const servings = new Map((recipes.data ?? []).map((r) => [r.id, r.servings]));
   const dishes: Dish[] = meal.items.map((i) => ({
     recipeId: i.recipeId,
@@ -54,7 +65,7 @@ async function mealInputs(meal: Meal) {
     servings: i.servings,
     recipeServings: servings.get(i.recipeId) ?? null,
   }));
-  const lines: IngredientLine[] = (ingredients.data ?? []).map((i) => ({
+  const lines: IngredientLine[] = ingredients.map((i) => ({
     recipeId: i.recipe_id,
     displayText: i.display_text,
     canonicalName: i.canonical_name,
@@ -63,7 +74,12 @@ async function mealInputs(meal: Meal) {
     section: i.section,
     optional: i.optional,
   }));
-  return { dishes, lines, pantry: book.data?.pantry ?? DEFAULT_PANTRY };
+  return {
+    dishes,
+    lines,
+    pantry: book.data?.pantry ?? DEFAULT_PANTRY,
+    complete: ids.every((id) => servings.has(id)),
+  };
 }
 
 const toStored = (row: {
@@ -93,111 +109,159 @@ const toStored = (row: {
 
 const ITEM_COLUMNS = "id, key, name, quantity, buy, unit, section, sources, checked, in_pantry";
 
+/** The stored list's columns are capped (migration 20261126150000_shopping). */
+const NAME_MAX = 200;
+const KEY_MAX = 300;
+
+/** An ingredient line's item key, as stored. */
+export const itemKey = (line: IngredientLine) => keyOf(line).slice(0, KEY_MAX);
+
 /**
  * Builds the meal's list and brings the stored one up to date: items no
  * dish needs any more go, new ones come in (pantry staples as already at
- * home), and everything still on it keeps its marks. Viewers, who can't
- * change the list, get it as stored and freshly built.
+ * home), and everything still on it keeps its marks. Only an owner or
+ * contributor of the meal's book changes it, and only when they can see
+ * every dish; anyone else gets it as stored and freshly built.
+ *
+ * Checks and "at home" marks are never written here for items already
+ * stored: another phone may have just changed them.
  */
-export async function syncList(mealId: string, canPlan: boolean): Promise<MealList | null> {
+export async function syncList(mealId: string): Promise<MealList | null> {
   const db = supabase();
   const meal = await getMeal(mealId);
   if (!meal) return null;
-  const { dishes, lines, pantry } = await mealInputs(meal);
-  const built = buildShoppingList(dishes, lines, pantry);
+  const { dishes, lines, pantry, complete } = await mealInputs(meal);
+  const built = buildShoppingList(dishes, lines, pantry).map((i) => ({
+    ...i,
+    key: i.key.slice(0, KEY_MAX),
+    name: i.name.slice(0, NAME_MAX),
+  }));
+  const canWrite = meal.canPlan && complete;
 
-  let { data: list } = await db
-    .from("shopping_lists")
-    .select("id, done_at")
-    .eq("meal_id", meal.id)
-    .maybeSingle();
-  if (!list && canPlan) {
-    await db
+  const readList = () =>
+    db.from("shopping_lists").select("id, done_at").eq("meal_id", meal.id).maybeSingle();
+  let { data: list, error: listError } = await readList();
+  if (listError) throw listError;
+  if (!list && canWrite) {
+    const { error } = await db
       .from("shopping_lists")
       .upsert(
         { meal_id: meal.id, book_id: meal.bookId },
         { onConflict: "meal_id", ignoreDuplicates: true },
       );
-    ({ data: list } = await db
-      .from("shopping_lists")
-      .select("id, done_at")
-      .eq("meal_id", meal.id)
-      .maybeSingle());
+    if (error) throw error;
+    ({ data: list, error: listError } = await readList());
+    if (listError) throw listError;
   }
 
-  const { data: rows } = list
-    ? await db.from("shopping_items").select(ITEM_COLUMNS).eq("list_id", list.id)
-    : { data: [] };
-  const stored = (rows ?? []).map(toStored);
+  // A failed read must not look like an empty list: rebuilding from it
+  // would reset every mark.
+  const readItems = async (listId: string) => {
+    const { data, error } = await db
+      .from("shopping_items")
+      .select(ITEM_COLUMNS)
+      .eq("list_id", listId);
+    if (error) throw error;
+    return data.map(toStored);
+  };
+  const stored = list ? await readItems(list.id) : [];
   const { items, removed } = mergeMarks(stored, built);
+  let ids = new Map(stored.map((s) => [s.key, s.id]));
+  let doneAt = list?.done_at ?? null;
 
-  if (list && canPlan) {
+  if (list && canWrite) {
     const byKey = new Map(stored.map((s) => [s.key, s]));
+    const added = items.filter((i) => !byKey.has(i.key));
     const changed = items.filter((i) => {
       const s = byKey.get(i.key);
       return (
-        !s ||
-        s.quantity !== i.quantity ||
-        s.buy !== i.buy ||
-        s.section !== i.section ||
-        s.sources.join("|") !== i.sources.join("|")
+        s &&
+        (s.name !== i.name ||
+          s.quantity !== i.quantity ||
+          s.buy !== i.buy ||
+          s.unit !== i.unit ||
+          s.section !== i.section ||
+          s.sources.join("|") !== i.sources.join("|"))
       );
     });
-    if (removed.length)
-      await db
-        .from("shopping_items")
-        .delete()
-        .in(
-          "id",
-          removed.map((r) => r.id),
-        );
-    if (changed.length)
-      await db.from("shopping_items").upsert(
-        changed.map((i) => ({
-          list_id: list.id,
-          book_id: meal.bookId,
-          key: i.key,
-          name: i.name,
-          quantity: i.quantity,
-          buy: i.buy,
-          unit: i.unit,
-          section: i.section,
-          sources: i.sources,
-          checked: i.checked,
-          in_pantry: i.inPantry,
-        })),
-        { onConflict: "list_id,key" },
-      );
-    if (removed.length || changed.length) {
-      const { data: fresh } = await db
-        .from("shopping_items")
-        .select(ITEM_COLUMNS)
-        .eq("list_id", list.id);
-      const freshByKey = new Map((fresh ?? []).map((f) => [f.key, f.id]));
+    const listId = list.id;
+    const row = (i: ListItem) => ({
+      list_id: listId,
+      book_id: meal.bookId,
+      key: i.key,
+      name: i.name,
+      quantity: i.quantity,
+      buy: i.buy,
+      unit: i.unit,
+      section: i.section,
+      sources: i.sources,
+    });
+    const results = await Promise.all([
+      removed.length
+        ? db
+            .from("shopping_items")
+            .delete()
+            .in(
+              "id",
+              removed.map((r) => r.id),
+            )
+        : { error: null },
+      // New items with their starting marks; if another phone just added
+      // the same one, its row (and marks) win.
+      added.length
+        ? db.from("shopping_items").upsert(
+            added.map((i) => ({ ...row(i), checked: i.checked, in_pantry: i.inPantry })),
+            { onConflict: "list_id,key", ignoreDuplicates: true },
+          )
+        : { error: null },
+      // Existing items: amounts and sources only, never their marks.
+      changed.length
+        ? db.from("shopping_items").upsert(changed.map(row), { onConflict: "list_id,key" })
+        : { error: null },
+      // Something new to buy: the list isn't finished any more.
+      added.some((i) => !i.inPantry) && doneAt
+        ? db.from("shopping_lists").update({ done_at: null }).eq("id", listId)
+        : { error: null },
+    ]);
+    for (const r of results) if (r.error) throw r.error;
+    if (added.some((i) => !i.inPantry)) doneAt = null;
+    if (removed.length || added.length || changed.length) {
+      const fresh = await readItems(listId);
+      ids = new Map(fresh.map((f) => [f.key, f.id]));
+      // Marks another phone set in the meantime are the ones that count.
+      const marks = new Map(fresh.map((f) => [f.key, f]));
       return {
         meal,
         dishes,
         lines,
         list: {
-          id: list.id,
-          doneAt: list.done_at,
-          items: items.map((i) => ({ ...i, id: freshByKey.get(i.key) ?? i.key })),
+          id: listId,
+          doneAt,
+          items: items
+            .filter((i) => ids.has(i.key))
+            .map((i) => {
+              const f = marks.get(i.key)!;
+              return { ...i, id: f.id, checked: f.checked, inPantry: f.inPantry };
+            }),
         },
       };
     }
   }
-  const idByKey = new Map(stored.map((s) => [s.key, s.id]));
   return {
     meal,
     dishes,
     lines,
     list: {
       id: list?.id ?? null,
-      doneAt: list?.done_at ?? null,
-      items: items.map((i) => ({ ...i, id: idByKey.get(i.key) ?? i.key })),
+      doneAt,
+      // An item not stored (see `isSaved`) goes by its key.
+      items: items.map((i) => ({ ...i, id: ids.get(i.key) ?? i.key })),
     },
   };
 }
+
+/** Whether an item is stored, so it can be checked off or marked as at home. */
+export const isSaved = (item: StoredItem) => item.id !== item.key;
 
 export async function setChecked(itemId: string, checked: boolean) {
   const { error } = await supabase().from("shopping_items").update({ checked }).eq("id", itemId);

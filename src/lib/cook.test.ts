@@ -97,6 +97,30 @@ describe("CookSync", () => {
     expect(show.mock.calls.map((c) => c[0].checked)).toEqual([[], ["a", "b"]]);
   });
 
+  it("says when the session is gone (ended on another screen), not when offline", async () => {
+    const gone = vi.fn();
+    const sync = new CookSync({
+      show: vi.fn(),
+      refetch: async () => null,
+      onError: vi.fn(),
+      onGone: gone,
+    });
+    sync.reset(row(1, 0));
+    await sync.send(async () => null);
+    expect(gone).toHaveBeenCalledOnce();
+
+    const offline = vi.fn();
+    const sync2 = new CookSync({
+      show: vi.fn(),
+      refetch: () => Promise.reject(new Error("offline")),
+      onError: vi.fn(),
+      onGone: offline,
+    });
+    sync2.reset(row(1, 0));
+    await sync2.send(() => Promise.reject(new Error("offline")));
+    expect(offline).not.toHaveBeenCalled();
+  });
+
   it("says when a change failed and puts back what's stored", async () => {
     const { sync, show, onError } = setup(row(4, 1));
     sync.reset(row(4, 1));

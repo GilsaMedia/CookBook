@@ -1,5 +1,7 @@
 import { supabase } from "@/lib/supabase/client";
 import type { Database } from "@/lib/supabase/database.types";
+import { myId } from "./me";
+import { allRows } from "./paged";
 
 /**
  * Meals (migration 20261126090000_meals.sql). The book's draft meal is its
@@ -33,7 +35,15 @@ export type MealItem = {
   category: string | null;
 };
 
-export type Meal = MealSummary & { bookId: string; items: MealItem[] };
+export type Meal = MealSummary & {
+  bookId: string;
+  items: MealItem[];
+  /**
+   * Whether this user may change this meal: an owner or contributor of the
+   * meal's own book, which needn't be the book chosen on this device.
+   */
+  canPlan: boolean;
+};
 
 /** Thrown when the database says no (not_found, or a policy). */
 export class MealError extends Error {}
@@ -105,7 +115,8 @@ export async function listMeals(bookId: string): Promise<MealSummary[]> {
 }
 
 export async function getMeal(id: string): Promise<Meal | null> {
-  const { data, error } = await supabase()
+  const db = supabase();
+  const { data, error } = await db
     .from("meals")
     .select(
       "id, book_id, title, date, status, created_by, created_at, meal_items(id, meal_id, book_id, recipe_id, servings, position, added_by, recipes(title, dish_role, categories(name)))",
@@ -128,9 +139,17 @@ export async function getMeal(id: string): Promise<Meal | null> {
       category: i.recipes?.categories?.name ?? null,
     }))
     .sort((a, b) => a.position - b.position);
+  const { data: me } = await db
+    .from("book_members")
+    .select("role")
+    .eq("book_id", data.book_id)
+    .eq("user_id", (await myId()) ?? "")
+    .is("revoked_at", null)
+    .maybeSingle();
   return {
     id: data.id,
     bookId: data.book_id,
+    canPlan: me?.role === "owner" || me?.role === "contributor",
     title: data.title,
     date: data.date,
     status: data.status,
@@ -152,12 +171,15 @@ export async function bookPeople(bookId: string): Promise<Map<string, string>> {
 export async function mealIngredients(recipeIds: string[]): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   if (recipeIds.length === 0) return out;
-  const { data, error } = await supabase()
-    .from("ingredients")
-    .select("recipe_id, display_text, position")
-    .in("recipe_id", recipeIds)
-    .order("position");
-  if (error) throw error;
+  const data = await allRows((from, to) =>
+    supabase()
+      .from("ingredients")
+      .select("recipe_id, display_text, position")
+      .in("recipe_id", recipeIds)
+      .order("position")
+      .order("id")
+      .range(from, to),
+  );
   for (const i of data) out.set(i.recipe_id, [...(out.get(i.recipe_id) ?? []), i.display_text]);
   return out;
 }

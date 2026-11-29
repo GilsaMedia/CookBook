@@ -21,10 +21,16 @@ import {
   type Meal,
   type MealItem,
 } from "@/lib/data/meals";
-import { setInPantry, syncList, type MealList } from "@/lib/data/shopping";
+import { isSaved, itemKey, setInPantry, syncList, type MealList } from "@/lib/data/shopping";
 import { courseStatus, otherDishes } from "@/lib/meals/courses";
-import { keyOf } from "@/lib/shopping";
-import { defaultTitle, fullDate, mealLabel, nextFriday } from "@/lib/meals/format";
+import {
+  defaultTitle,
+  fullDate,
+  isDefaultTitle,
+  mealLabel,
+  nextFriday,
+  titleToStore,
+} from "@/lib/meals/format";
 import type { RecipeCard } from "@/lib/recipes/types";
 import { withBase } from "@/lib/demo";
 
@@ -78,10 +84,13 @@ export function MealView({ id }: { id: string }) {
     if (!bookId) return;
     bookPeople(bookId).then(setPeople, () => {});
   }, [bookId]);
+  // Not while a removed dish can still come back ("בטל"): rebuilding would
+  // drop its items, and their checks and "at home" marks with them.
+  const undoPending = removed !== null;
   useEffect(() => {
-    if (meal === undefined || meal === null) return;
+    if (meal === undefined || meal === null || undoPending) return;
     let live = true;
-    syncList(id, tray.canPlan).then(
+    syncList(id).then(
       (d) => live && setShopping(d),
       () => {},
     );
@@ -89,7 +98,7 @@ export function MealView({ id }: { id: string }) {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuild when the dishes change
-  }, [dishKey, id, tray.canPlan]);
+  }, [dishKey, id, undoPending]);
 
   if (meal === undefined)
     return <p className="py-16 text-center text-muted">{he.common.loading}</p>;
@@ -104,28 +113,36 @@ export function MealView({ id }: { id: string }) {
     );
   const m = meal;
   const isTray = m.status === "draft";
-  const canPlan = tray.canPlan;
+  // The meal's own book decides, not the one chosen on this device.
+  const canPlan = m.canPlan;
   const listItems = new Map((shopping?.list.items ?? []).map((i) => [i.key, i]));
   const linesOf = (recipeId: string) =>
     (shopping?.lines ?? []).filter((l) => l.recipeId === recipeId);
   const counted = (recipeId: string) => {
     const lines = linesOf(recipeId).filter((l) => !l.optional);
-    const home = lines.filter((l) => listItems.get(keyOf(l))?.inPantry).length;
+    const home = lines.filter((l) => listItems.get(itemKey(l))?.inPantry).length;
     return { home, total: lines.length };
   };
   async function markHome(key: string, inPantry: boolean) {
     const item = listItems.get(key);
-    if (!item || !shopping?.list.id || !canPlan) return;
-    setShopping({
-      ...shopping,
-      list: {
-        ...shopping.list,
-        items: shopping.list.items.map((i) => (i.key === key ? { ...i, inPantry } : i)),
-      },
-    });
+    if (!item || !shopping?.list.id || !canPlan || !isSaved(item)) return;
+    const mark = (value: boolean) =>
+      setShopping((d) =>
+        d
+          ? {
+              ...d,
+              list: {
+                ...d.list,
+                items: d.list.items.map((i) => (i.key === key ? { ...i, inPantry: value } : i)),
+              },
+            }
+          : d,
+      );
+    mark(inPantry);
     try {
       await setInPantry(item.id, inPantry);
     } catch {
+      mark(item.inPantry);
       setError(he.meals.failed);
     }
   }
@@ -286,7 +303,7 @@ export function MealView({ id }: { id: string }) {
                   </div>
                   <ul className="flex flex-col border-t border-rule pt-2 text-sm">
                     {linesOf(item.recipeId).map((line, n) => {
-                      const listed = listItems.get(keyOf(line));
+                      const listed = listItems.get(itemKey(line));
                       return (
                         <li key={n}>
                           {line.optional || !listed ? (
@@ -405,14 +422,15 @@ function SaveForm({
   onCancel: () => void;
 }) {
   const [date, setDate] = useState(meal.date ?? nextFriday());
-  const [title, setTitle] = useState(meal.title);
+  // A plain weekday name follows the date; anything else the cook wrote stays.
+  const [title, setTitle] = useState(isDefaultTitle(meal.title) ? "" : meal.title);
   const [pending, setPending] = useState(false);
   const shown = title || defaultTitle(date);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setPending(true);
-    await onSave(shown.trim(), date);
+    await onSave(titleToStore(shown), date);
     setPending(false);
   }
 
