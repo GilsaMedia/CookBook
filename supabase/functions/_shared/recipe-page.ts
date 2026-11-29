@@ -103,6 +103,8 @@ function jsonLdNodes(html: string): Node[] {
     else if (v && typeof v === "object") {
       nodes.push(v);
       if (v["@graph"]) visit(v["@graph"]);
+      // A recipe can sit inside a page node (WebPage.mainEntity).
+      if (v.mainEntity) visit(v.mainEntity);
     }
   };
   const scripts = html.matchAll(
@@ -126,13 +128,30 @@ const isRecipe = (n: Node) => {
 const str = (v: Json | undefined): string | null =>
   typeof v === "string" ? clean(v) || null : typeof v === "number" ? String(v) : null;
 
-/** "PT1H15M" → 75. Null when absent or unparseable. */
+/**
+ * "PT1H15M" → 75; also "P0Y0M0DT0H45M" and fractional seconds ("PT45M0.000S"),
+ * which sites write too. Null when absent, unparseable, or a year/month long.
+ */
 export function isoMinutes(v: Json | undefined): number | null {
   if (typeof v !== "string") return null;
-  const m = v.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:\d+S)?)?$/i);
-  if (!m) return null;
-  const minutes = (Number(m[1] ?? 0) * 24 + Number(m[2] ?? 0)) * 60 + Number(m[3] ?? 0);
+  const m = v
+    .trim()
+    .match(
+      /^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:\d+(?:\.\d+)?S)?)?$/i,
+    );
+  if (!m || Number(m[1] ?? 0) || Number(m[2] ?? 0)) return null;
+  const minutes = Math.round((Number(m[3] ?? 0) * 24 + Number(m[4] ?? 0)) * 60 + Number(m[5] ?? 0));
   return minutes > 0 ? minutes : null;
+}
+
+/**
+ * A recipe's ingredient lines: an array, one string with a line per
+ * ingredient, or the older `ingredients` property.
+ */
+export function ingredientLines(r: Node): string[] {
+  const v = r.recipeIngredient ?? r.ingredients;
+  const list = Array.isArray(v) ? v : typeof v === "string" ? v.split(/\n+|\r+/) : [];
+  return list.map((i) => str(i)).filter((i): i is string => !!i);
 }
 
 function imageOf(v: Json | undefined): string | null {
@@ -180,12 +199,8 @@ function recipeText(r: Node): string {
   }
   const cuisine = str(Array.isArray(r.recipeCuisine) ? r.recipeCuisine[0] : r.recipeCuisine);
   if (cuisine) lines.push(`Cuisine: ${cuisine}`);
-  const ingredients = Array.isArray(r.recipeIngredient) ? r.recipeIngredient : [];
   lines.push("Ingredients:");
-  for (const i of ingredients) {
-    const line = str(i);
-    if (line) lines.push(`- ${line}`);
-  }
+  for (const line of ingredientLines(r)) lines.push(`- ${line}`);
   lines.push("Steps:");
   instructions(r.recipeInstructions).forEach((s, i) => lines.push(`${i + 1}. ${s}`));
   return lines.join("\n");
@@ -261,7 +276,9 @@ export function extractRecipePage(html: string, pageUrl: string): PageExtract {
       siteName = null;
     }
   }
-  const recipe = jsonLdNodes(html).find(isRecipe);
+  // A recipe whose structured data has no ingredients isn't enough: the
+  // page's own text (below) has more to go on.
+  const recipe = jsonLdNodes(html).find((n) => isRecipe(n) && ingredientLines(n).length > 0);
   if (recipe) {
     return {
       text: recipeText(recipe).slice(0, MAX_TEXT),

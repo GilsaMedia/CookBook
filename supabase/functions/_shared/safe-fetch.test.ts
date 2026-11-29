@@ -34,12 +34,41 @@ describe("isPrivateAddress", () => {
     ["fe80::1", true],
     ["8.8.8.8", false],
     ["2606:4700::1111", false],
+    // IPv4 written as IPv6, the way URL parsing writes it (hex).
+    ["[::ffff:a9fe:a9fe]", true], // 169.254.169.254, cloud metadata
+    ["::ffff:7f00:1", true], // 127.0.0.1
+    ["::ffff:a00:1", true], // 10.0.0.1
+    ["0:0:0:0:0:ffff:c0a8:101", true], // 192.168.1.1
+    ["::ffff:808:808", false], // 8.8.8.8
+    ["64:ff9b::a9fe:a9fe", true], // NAT64 of the metadata address
+    ["::a00:1", true], // IPv4-compatible
+    ["::", true],
+    ["0:0:0:0:0:0:0:1", true],
+    ["ff02::1", true],
+    ["not:an:address::x", true],
   ])("%s → %s", (address, expected) => {
     expect(isPrivateAddress(address)).toBe(expected);
   });
 });
 
+describe("checkUrl with IPv4 written as IPv6", () => {
+  it("refuses the metadata address in any spelling", () => {
+    expect(checkUrl("http://[::ffff:169.254.169.254]/latest/meta-data/")).toBe("blocked_url");
+    expect(checkUrl("http://[::ffff:a9fe:a9fe]/")).toBe("blocked_url");
+  });
+});
+
 describe("safeFetch", () => {
+  it("refuses a name it couldn't resolve", async () => {
+    await expect(
+      safeFetch("https://no-answer.example.com/", {
+        maxBytes: 1000,
+        accept: /text\/html/,
+        resolve: async () => [],
+      }),
+    ).rejects.toThrow(FetchBlocked);
+  });
+
   it("refuses a public name that resolves to a private address", async () => {
     await expect(
       safeFetch("https://rebind.example.com/", {
