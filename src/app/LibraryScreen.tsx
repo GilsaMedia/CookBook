@@ -15,6 +15,7 @@ import { getAccessRequests } from "@/lib/data/access";
 import { addItem, addToTray, getMeal, recipeServings, swapItem, type Meal } from "@/lib/data/meals";
 import { mealLabel } from "@/lib/meals/format";
 import { incomingShares, syncSharedBooks, type IncomingShare } from "@/lib/data/sharing";
+import { listMarked } from "@/lib/data/marks";
 import { isDemo } from "@/lib/demo";
 import type { Library } from "@/lib/recipes/types";
 
@@ -27,6 +28,7 @@ export function LibraryScreen() {
   const [incoming, setIncoming] = useState<IncomingShare[]>([]);
   const isAdmin = !!useAccess()?.isAdmin;
   const [waiting, setWaiting] = useState(0);
+  const [favorites, setFavorites] = useState<Set<string> | null>(null);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -69,6 +71,20 @@ export function LibraryScreen() {
   }, []);
 
   const library = state.status === "ready" ? state.library : null;
+  const bookId = library?.bookId ?? null;
+
+  // The person's hearts; without them (not migrated yet) the chip simply doesn't show.
+  useEffect(() => {
+    if (isDemo || !bookId) return;
+    let live = true;
+    listMarked(bookId).then(
+      (m) => live && setFavorites(m.favorites),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [bookId]);
 
   const hero = library && (
     <div className="flex flex-col gap-2 text-center">
@@ -152,6 +168,7 @@ export function LibraryScreen() {
       {library && (
         <LibraryView
           library={library}
+          favorites={favorites}
           pick={pick}
           hero={hero}
           home={

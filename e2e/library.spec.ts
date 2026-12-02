@@ -168,3 +168,41 @@ test("my version: copy, edit a line, make it the default, and cook mode follows"
   await page.getByRole("link", { name: "מצב בישול" }).click();
   await expect(page.getByText("2 כפיות כמון").first()).toBeVisible();
 });
+
+test("heart a recipe, note that it worked, and find it under מועדפים", async ({ page }) => {
+  await signInWithSampleBook(page);
+  await page
+    .getByRole("list", { name: "מתכונים" })
+    .getByRole("link", { name: /מרק עדשים/ })
+    .click();
+  await expect(page.getByText("עוד לא בושל")).toBeVisible();
+  await page.getByRole("button", { name: "מועדף" }).click();
+  await page.getByRole("button", { name: "עבד", exact: true }).click();
+  const note = page.getByRole("textbox", { name: "הערה" });
+  await note.fill("פחות מלח");
+  await note.blur();
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "הסרה מהמועדפים" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByRole("textbox", { name: "הערה" })).toHaveValue("פחות מלח");
+
+  // Cook it through to the last step and count it.
+  await page.getByRole("link", { name: "מצב בישול" }).click();
+  const header = page.getByRole("heading", { level: 1 });
+  await expect(header).toHaveText(/^שלב 1 מתוך \d+/);
+  const total = Number((await header.innerText()).match(/מתוך (\d+)/)![1]);
+  for (let step = 2; step <= total; step++) {
+    await page.getByRole("button", { name: "השלב הבא" }).click();
+    await expect(header).toHaveText(new RegExp(`^שלב ${step} מתוך`));
+  }
+  await page.getByRole("button", { name: "בישלתי ✓" }).click();
+  await expect(page).toHaveURL(/\/recipe\?id=/);
+  await expect(page.getByText("בושל פעם אחת")).toBeVisible();
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /^מועדפים/ }).click();
+  await expect(page.getByRole("list", { name: "מתכונים" }).getByRole("listitem")).toHaveCount(1);
+});

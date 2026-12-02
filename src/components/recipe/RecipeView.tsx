@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { AddToMealButton } from "@/components/meals/AddToMealButton";
 import { RecipeImage } from "@/components/recipe/RecipeImage";
+import { MarksPanel } from "@/components/recipe/MarksPanel";
 import { VersionPanel } from "@/components/recipe/VersionPanel";
 import { ServingsStepper } from "@/components/recipe/ServingsStepper";
 import { WarningChip } from "@/components/recipe/WarningChip";
@@ -139,6 +140,8 @@ export function RecipeView({
           onChange={setVersions}
         />
       )}
+
+      {!isDemo && <MarksPanel recipeId={recipe.id} />}
 
       <div className="flex gap-3">
         <AddToMealButton recipeId={recipe.id} bookId={recipe.bookId ?? null} />

@@ -41,8 +41,11 @@ export function LibraryView({
   pick,
   hero,
   home,
+  favorites,
 }: {
   library: Library;
+  /** Ids of the recipes the person hearted (null while unknown). */
+  favorites?: Set<string> | null;
   pick?: PickMode;
   hero?: ReactNode;
   home?: ReactNode;
@@ -52,6 +55,7 @@ export function LibraryView({
   const [debounced, setDebounced] = useState("");
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [tag, setTag] = useState<string | null>(null);
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(query), SEARCH_DEBOUNCE_MS);
@@ -68,10 +72,13 @@ export function LibraryView({
 
   const results = useMemo(() => {
     const filtered = library.recipes.filter(
-      (r) => (!categoryId || r.categoryId === categoryId) && (!tag || r.tags.includes(tag)),
+      (r) =>
+        (!categoryId || r.categoryId === categoryId) &&
+        (!tag || r.tags.includes(tag)) &&
+        (!onlyFavorites || favorites?.has(r.id)),
     );
     return searchItems(filtered, debounced, (r) => r.searchText);
-  }, [library.recipes, categoryId, tag, debounced]);
+  }, [library.recipes, categoryId, tag, debounced, onlyFavorites, favorites]);
 
   const heroCard = hero && (
     <section className="rounded-3xl bg-accent px-5 pt-6 pb-12 text-white shadow-sm">{hero}</section>
@@ -93,7 +100,7 @@ export function LibraryView({
       </div>
     );
   }
-  const idle = !pick && !debounced && !categoryId && !tag;
+  const idle = !pick && !debounced && !categoryId && !tag && !onlyFavorites;
 
   return (
     <div className="flex flex-col gap-4">
@@ -149,16 +156,29 @@ export function LibraryView({
       >
         <button
           type="button"
-          aria-pressed={categoryId === null && tag === null}
+          aria-pressed={categoryId === null && tag === null && !onlyFavorites}
           onClick={() => {
             setCategoryId(null);
             setTag(null);
+            setOnlyFavorites(false);
           }}
-          className={chipClass(categoryId === null && tag === null)}
+          className={chipClass(categoryId === null && tag === null && !onlyFavorites)}
         >
           {he.library.all}
           <span className="opacity-60">{library.recipes.length}</span>
         </button>
+        {favorites && favorites.size > 0 && (
+          <button
+            type="button"
+            aria-pressed={onlyFavorites}
+            onClick={() => setOnlyFavorites((v) => !v)}
+            className={chipClass(onlyFavorites)}
+          >
+            <span aria-hidden="true">♥</span>
+            {he.library.favorites}
+            <span className="opacity-60">{favorites.size}</span>
+          </button>
+        )}
         {library.categories.map((c) => (
           <button
             key={c.id}
