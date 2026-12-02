@@ -10,6 +10,8 @@ export type BookMember = {
   name: string | null;
   email: string | null;
   role: Role;
+  /** A contributor whose recipes go straight in, without the owner's approval. */
+  canPublish: boolean;
   /** When they joined the book (ISO). */
   joinedAt: string;
 };
@@ -54,7 +56,9 @@ export async function renameBook(id: string, name: string) {
 export async function bookMembers(bookId: string): Promise<BookMember[]> {
   const { data, error } = await supabase()
     .from("book_members")
-    .select("user_id, role, created_at, profiles!book_members_user_id_fkey(display_name, email)")
+    .select(
+      "user_id, role, can_publish, created_at, profiles!book_members_user_id_fkey(display_name, email)",
+    )
     .eq("book_id", bookId)
     .neq("role", "owner")
     .is("revoked_at", null)
@@ -65,6 +69,7 @@ export async function bookMembers(bookId: string): Promise<BookMember[]> {
     name: m.profiles?.display_name ?? null,
     email: m.profiles?.email ?? null,
     role: m.role,
+    canPublish: m.can_publish,
     joinedAt: m.created_at,
   }));
 }
@@ -74,6 +79,23 @@ export async function removeMember(bookId: string, userId: string) {
   const { error } = await supabase()
     .from("book_members")
     .update({ revoked_at: new Date().toISOString() })
+    .eq("book_id", bookId)
+    .eq("user_id", userId);
+  if (error) throw new BookError("default");
+}
+
+/** What a member may do: look, add recipes for approval, or add them straight in. */
+export async function setMemberAccess(
+  bookId: string,
+  userId: string,
+  access: "viewer" | "contributor" | "trusted",
+) {
+  const { error } = await supabase()
+    .from("book_members")
+    .update({
+      role: access === "viewer" ? "viewer" : "contributor",
+      can_publish: access === "trusted",
+    })
     .eq("book_id", bookId)
     .eq("user_id", userId);
   if (error) throw new BookError("default");

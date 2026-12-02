@@ -838,6 +838,8 @@ export type Database = {
           make_ahead: boolean;
           oven_temp: number | null;
           prep_time: number | null;
+          review_note: string | null;
+          reviewed_at: string | null;
           search_text: string;
           servings: number | null;
           source_name: string | null;
@@ -862,6 +864,8 @@ export type Database = {
           make_ahead?: boolean;
           oven_temp?: number | null;
           prep_time?: number | null;
+          review_note?: string | null;
+          reviewed_at?: string | null;
           search_text?: string;
           servings?: number | null;
           source_name?: string | null;
@@ -886,6 +890,8 @@ export type Database = {
           make_ahead?: boolean;
           oven_temp?: number | null;
           prep_time?: number | null;
+          review_note?: string | null;
+          reviewed_at?: string | null;
           search_text?: string;
           servings?: number | null;
           source_name?: string | null;
@@ -1292,6 +1298,8 @@ export type Database = {
           user_id: string;
         };
       };
+      approve_as_version: { Args: { p_recipe: string; p_target: string }; Returns: string };
+      purge_rejected: { Args: { p_book: string }; Returns: number };
     };
     Enums: {
       dish_role: "main" | "side" | "salad" | "soup" | "dessert" | "pastry" | "spread" | "drink";

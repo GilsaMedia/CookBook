@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { he } from "@/i18n/he";
 import { getCurrentBook, type CurrentBook } from "@/lib/data/book";
-import { bookMembers, removeMember, type BookMember } from "@/lib/data/books";
+import { bookMembers, removeMember, setMemberAccess, type BookMember } from "@/lib/data/books";
 import { exportBook, restoreBackup } from "@/lib/data/export";
 import { isDemo } from "@/lib/demo";
 import { backupFileName, parseBackup, printableHtml, type Backup } from "@/lib/export";
@@ -73,6 +73,26 @@ function Settings({ book, initialMembers }: { book: CurrentBook; initialMembers:
     }
   }
 
+  async function changeAccess(m: BookMember, access: "viewer" | "contributor" | "trusted") {
+    setError(undefined);
+    try {
+      await setMemberAccess(book.id, m.userId, access);
+      setMembers((list) =>
+        list.map((x) =>
+          x.userId === m.userId
+            ? {
+                ...x,
+                role: access === "viewer" ? "viewer" : "contributor",
+                canPublish: access === "trusted",
+              }
+            : x,
+        ),
+      );
+    } catch {
+      setError(he.books.errors.default);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-1">
@@ -101,6 +121,18 @@ function Settings({ book, initialMembers }: { book: CurrentBook; initialMembers:
                 <span className="text-muted">
                   {he.bookSettings.roles[m.role]} · {he.bookSettings.joined(date(m.joinedAt))}
                 </span>
+                <select
+                  aria-label={he.bookSettings.accessLabel(m.name || m.email || "")}
+                  value={m.role === "viewer" ? "viewer" : m.canPublish ? "trusted" : "contributor"}
+                  onChange={(e) =>
+                    changeAccess(m, e.target.value as "viewer" | "contributor" | "trusted")
+                  }
+                  className="mt-1 h-11 rounded-xl bg-white px-2 text-base ring-1 ring-rule"
+                >
+                  <option value="viewer">{he.bookSettings.access.viewer}</option>
+                  <option value="contributor">{he.bookSettings.access.contributor}</option>
+                  <option value="trusted">{he.bookSettings.access.trusted}</option>
+                </select>
               </div>
               <ConfirmButton
                 label={he.bookSettings.remove}
@@ -112,6 +144,12 @@ function Settings({ book, initialMembers }: { book: CurrentBook; initialMembers:
           ))}
         </ul>
         {members.length === 0 && <p className="text-sm text-muted">{he.bookSettings.nobody}</p>}
+        <Link
+          href="/inbox"
+          className="press flex h-11 w-fit items-center text-base font-semibold text-accent"
+        >
+          {he.bookSettings.inbox}
+        </Link>
         <Link
           href="/share"
           className="press flex h-11 w-fit items-center text-base font-semibold text-accent"

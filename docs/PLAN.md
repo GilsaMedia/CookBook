@@ -445,6 +445,22 @@ After each step: ✅ [what was done] — [files]
 ✅ 10c memory — migration 20261202110000_recipe_marks.sql (favorite, worked/didn't, note, cooked count; private per person; mark_cooked RPC), src/lib/data/marks.ts, MarksPanel.tsx, מועדפים chip in LibraryView, "בישלתי" in cook mode, supabase/tests/marks.test.ts
 ```
 
+### Prompt 11 — Contributors and approval inbox
+
+```text
+## Objective
+Let people the owner trusts add recipes, and let the owner decide what goes into the book.
+
+## Target State
+- Per member, in book settings: look only / add recipes for my approval / add recipes without approval (the existing can_publish).
+- /inbox: the owner sees every contributor's pending recipe and can approve, edit and approve, approve as a version of an existing recipe (the owner's own version, credited to the author), or reject with a note. A contributor sees their own submissions there, with the reason for a rejection, and can fix and send again.
+- A rejected recipe stays visible to its author for 30 days (RLS), then the owner's next inbox visit deletes it (purge_rejected). Only the owner can write the decision fields (trigger).
+- The library shows a link with the count: for the owner what waits, for a contributor what isn't approved yet.
+
+## Progress
+✅ migration 20261202120000_recipe_review.sql, src/lib/data/inbox.ts, src/app/inbox, BookScreen access select, supabase/tests/inbox.test.ts, e2e/inbox.spec.ts
+```
+
 ### Phase 2 prompts (outline — run in this order)
 
 Write each in the same shape as the prompts above when you reach it. The scope for each:
