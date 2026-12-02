@@ -173,7 +173,7 @@ export function MenuBuilder({
       ) : (
         <ul className="flex flex-col divide-y divide-rule">
           {menu.map((p) => (
-            <li key={p.recipe.id} className="flex flex-col gap-1 py-3">
+            <li key={p.recipe.id} data-testid="pick" className="flex flex-col gap-1 py-3">
               <div className="flex items-baseline justify-between gap-3">
                 <Link
                   href={`/recipe?id=${p.recipe.id}`}

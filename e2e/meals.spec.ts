@@ -115,7 +115,7 @@ test("the menu builder completes a meal, with reasons, and lock and swap", async
   const builder = page.getByRole("region", { name: "בונה התפריט" });
   await expect(builder).toBeVisible();
   // Every suggestion says why it fits.
-  const picks = builder.getByRole("listitem").filter({ hasText: /משלים:/ });
+  const picks = builder.getByTestId("pick");
   await expect(picks.first()).toBeVisible();
   const before = await picks.count();
   expect(before).toBeGreaterThan(0);
