@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hostOf } from "@/lib/recipes/format";
 
 /**
  * The book's full export ("ייצוא מלא"): every recipe with its ingredients,
@@ -219,7 +220,7 @@ export function printableHtml(backup: Backup, labels: PrintLabels): string {
         ? `<img src="${escape(r.images[0].url)}" alt="" loading="lazy">`
         : "";
       const source = r.source_url
-        ? `<p class="source">${escape(labels.source)} <a href="${escape(r.source_url)}">${escape(r.source_name ?? new URL(r.source_url).hostname)}</a></p>`
+        ? `<p class="source">${escape(labels.source)} <a href="${escape(r.source_url)}">${escape(r.source_name ?? hostOf(r.source_url))}</a></p>`
         : r.source_name
           ? `<p class="source">${escape(labels.source)} ${escape(r.source_name)}</p>`
           : "";

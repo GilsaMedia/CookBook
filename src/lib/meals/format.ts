@@ -20,6 +20,16 @@ export const weekday = (iso: string) => WEEKDAYS[parse(iso).getDay()];
 /** "יום שישי": the title a meal gets from its date. */
 export const defaultTitle = (iso: string) => `יום ${weekday(iso)}`;
 
+/**
+ * Whether a title is just a weekday ("יום שישי"). Such a title isn't
+ * stored: the meal shows its date's weekday, so it stays right when the
+ * date changes.
+ */
+export const isDefaultTitle = (title: string) => WEEKDAYS.some((w) => title.trim() === `יום ${w}`);
+
+/** The title to store: what the cook wrote, or nothing for a plain weekday. */
+export const titleToStore = (title: string) => (isDefaultTitle(title) ? "" : title.trim());
+
 /** "14.11" */
 export const shortDate = (iso: string) => {
   const d = parse(iso);

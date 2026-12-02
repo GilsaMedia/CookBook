@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+
 /* eslint-disable @next/next/no-img-element -- signed Supabase URLs, not optimizable assets */
 
 const PLACEHOLDER_TONES = [
@@ -27,8 +31,18 @@ export function RecipeImage({
   url: string | null;
   className?: string;
 }) {
-  if (url) {
-    return <img src={url} alt="" loading="lazy" className={`object-cover ${className}`} />;
+  // A signed link lasts an hour; one that has run out shows the placeholder.
+  const [failed, setFailed] = useState<string | null>(null);
+  if (url && failed !== url) {
+    return (
+      <img
+        src={url}
+        alt=""
+        loading="lazy"
+        onError={() => setFailed(url)}
+        className={`object-cover ${className}`}
+      />
+    );
   }
   return (
     <div

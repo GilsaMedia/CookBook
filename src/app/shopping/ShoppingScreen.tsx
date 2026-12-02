@@ -8,6 +8,7 @@ import { useTray } from "@/components/meals/TrayProvider";
 import { he } from "@/i18n/he";
 import {
   finishList,
+  isSaved,
   setChecked,
   setInPantry,
   syncList,
@@ -32,7 +33,7 @@ export function ShoppingScreen() {
   const tray = useTray();
   const reduce = useReducedMotion();
   const mealId = params.get("meal") ?? tray.id;
-  const [data, setData] = useState<MealList | null | undefined>(undefined);
+  const [data, setData] = useState<MealList | null | "error" | undefined>(undefined);
   const [error, setError] = useState<string>();
   const [undo, setUndo] = useState<StoredItem | null>(null);
   const [note, setNote] = useState<string>();
@@ -41,14 +42,14 @@ export function ShoppingScreen() {
   useEffect(() => {
     if (isDemo || !mealId) return;
     let live = true;
-    syncList(mealId, tray.canPlan).then(
+    syncList(mealId).then(
       (d) => live && setData(d),
-      () => live && setData(null),
+      () => live && setData("error"),
     );
     return () => {
       live = false;
     };
-  }, [mealId, tray.canPlan]);
+  }, [mealId]);
 
   if (isDemo) return <p className="text-muted">{he.importer.demo}</p>;
   if (!mealId)
@@ -64,17 +65,27 @@ export function ShoppingScreen() {
   if (data === undefined)
     return <p className="py-16 text-center text-muted">{he.common.loading}</p>;
   if (data === null) return <p className="text-muted">{he.meals.notFound}</p>;
+  if (data === "error") return <p className="text-muted">{he.common.loadFailed}</p>;
 
   const { meal, list } = data;
-  const editable = tray.canPlan && !!list.id;
+  // The meal's own book decides, not the one chosen on this device.
+  const editable = meal.canPlan && !!list.id;
+  // From the latest state: a failed tap mustn't undo the taps after it.
   const update = (id: string, change: Partial<StoredItem>) =>
-    setData({
-      ...data,
-      list: { ...list, items: list.items.map((i) => (i.id === id ? { ...i, ...change } : i)) },
-    });
+    setData((d) =>
+      d && d !== "error"
+        ? {
+            ...d,
+            list: {
+              ...d.list,
+              items: d.list.items.map((i) => (i.id === id ? { ...i, ...change } : i)),
+            },
+          }
+        : d,
+    );
 
   async function toggle(item: StoredItem) {
-    if (!editable) return;
+    if (!editable || !isSaved(item)) return;
     const checked = !item.checked;
     update(item.id, { checked });
     if (!checked) {
@@ -91,7 +102,7 @@ export function ShoppingScreen() {
   }
 
   async function backOnList(item: StoredItem) {
-    if (!editable) return;
+    if (!editable || !isSaved(item)) return;
     update(item.id, { inPantry: false });
     try {
       await setInPantry(item.id, false);

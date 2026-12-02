@@ -15,6 +15,8 @@ describe("safeNext", () => {
     ["/auth/callback", "/"],
     ["/auth/callback#x", "/"],
     ["/auth/reset", "/auth/reset"],
+    ["/\t/evil.example", "/"],
+    ["/\n/evil.example", "/"],
   ])("%s → %s", (input, expected) => {
     expect(safeNext(input)).toBe(expected);
   });

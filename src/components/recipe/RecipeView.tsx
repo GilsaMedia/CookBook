@@ -4,7 +4,7 @@ import { RecipeImage } from "@/components/recipe/RecipeImage";
 import { WarningChip } from "@/components/recipe/WarningChip";
 import { he } from "@/i18n/he";
 import { isDemo } from "@/lib/demo";
-import { formatMinutes } from "@/lib/recipes/format";
+import { formatMinutes, hostOf } from "@/lib/recipes/format";
 import type { RecipeDetail } from "@/lib/recipes/types";
 
 const chip = "inline-flex items-center rounded-full bg-white px-3 py-1 text-sm ring-1 ring-rule";
@@ -86,7 +86,7 @@ export function RecipeView({ recipe }: { recipe: RecipeDetail }) {
               rel="noopener noreferrer"
               className="font-medium text-accent underline underline-offset-4"
             >
-              {recipe.sourceName ?? new URL(recipe.sourceUrl).hostname}
+              {recipe.sourceName ?? hostOf(recipe.sourceUrl)}
               <span aria-hidden="true"> ↗</span>
               <span className="sr-only"> {he.recipe.opensInNewTab}</span>
             </a>
@@ -109,7 +109,7 @@ export function RecipeView({ recipe }: { recipe: RecipeDetail }) {
       )}
 
       <div className="flex gap-3">
-        <AddToMealButton recipeId={recipe.id} />
+        <AddToMealButton recipeId={recipe.id} bookId={recipe.bookId ?? null} />
         <Link
           href={`/cook?id=${recipe.id}`}
           className="press flex h-12 flex-1 items-center justify-center rounded-full bg-white px-5 text-base font-semibold text-accent ring-1 ring-rule"

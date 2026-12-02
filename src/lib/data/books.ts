@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase/client";
 import type { Database } from "@/lib/supabase/database.types";
+import { myId } from "./me";
 
 type Role = Database["public"]["Enums"]["member_role"];
 
@@ -16,11 +17,16 @@ export type BookMember = {
 /** Thrown with the database's guard message (book_limit, bad_name, …). */
 export class BookError extends Error {}
 
-/** Every book the user owns or is a member of, their own first. */
+/**
+ * Every book the user owns or is a member of, their own first. Only the
+ * user's own memberships: an owner can also see everyone else's in their
+ * book, which listed it once per member.
+ */
 export async function listBooks(): Promise<BookSummary[]> {
   const { data, error } = await supabase()
     .from("book_members")
     .select("book_id, role, books(name)")
+    .eq("user_id", (await myId()) ?? "")
     .is("revoked_at", null)
     .order("created_at");
   if (error) throw error;

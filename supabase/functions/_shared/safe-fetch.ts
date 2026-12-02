@@ -16,6 +16,30 @@ function ipv4Parts(host: string): number[] | null {
   return parts.every((p) => p <= 255) ? parts : null;
 }
 
+/** An IPv6 address as its 8 numbers, or null when it isn't one. */
+function ipv6Groups(host: string): number[] | null {
+  let text = host.split("%")[0];
+  // A dotted IPv4 tail ("::ffff:1.2.3.4") becomes two hex groups.
+  const tail = text.match(/(\d+\.\d+\.\d+\.\d+)$/);
+  if (tail) {
+    const v4 = ipv4Parts(tail[1]);
+    if (!v4) return null;
+    text =
+      text.slice(0, -tail[1].length) +
+      `${((v4[0] << 8) | v4[1]).toString(16)}:${((v4[2] << 8) | v4[3]).toString(16)}`;
+  }
+  const halves = text.split("::");
+  if (halves.length > 2) return null;
+  const part = (s: string) => (s ? s.split(":") : []);
+  const head = part(halves[0]);
+  const rest = halves.length === 2 ? part(halves[1]) : [];
+  const missing = 8 - head.length - rest.length;
+  if (halves.length === 2 ? missing < 1 : missing !== 0) return null;
+  const groups = [...head, ...Array(halves.length === 2 ? missing : 0).fill("0"), ...rest];
+  if (!groups.every((x) => /^[0-9a-f]{1,4}$/.test(x))) return null;
+  return groups.map((x) => parseInt(x, 16));
+}
+
 /** True for addresses that must never be fetched on a user's behalf. */
 export function isPrivateAddress(address: string): boolean {
   const host = address.replace(/^\[|\]$/g, "").toLowerCase();
@@ -36,10 +60,24 @@ export function isPrivateAddress(address: string): boolean {
     );
   }
   if (host.includes(":")) {
-    if (host === "::" || host === "::1") return true;
-    const mapped = host.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    if (mapped) return isPrivateAddress(mapped[1]);
-    return /^(fc|fd|fe8|fe9|fea|feb|ff)/.test(host);
+    const g = ipv6Groups(host);
+    if (!g) return true; // unreadable: refuse
+    const v4At = (i: number) => `${g[i] >> 8}.${g[i] & 255}.${g[i + 1] >> 8}.${g[i + 1] & 255}`;
+    const zeros = (n: number) => g.slice(0, n).every((x) => x === 0);
+    if (zeros(8) || (zeros(7) && g[7] === 1)) return true; // :: and ::1
+    // IPv4 written as IPv6 (::ffff:a.b.c.d, ::a.b.c.d, NAT64 64:ff9b::a.b.c.d):
+    // the IPv4 address decides. URL parsing writes these in hex.
+    if (zeros(5) && g[5] === 0xffff) return isPrivateAddress(v4At(6));
+    if (zeros(6)) return true;
+    if (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((x) => x === 0))
+      return isPrivateAddress(v4At(6));
+    return (
+      (g[0] & 0xfe00) === 0xfc00 || // unique local
+      (g[0] & 0xffc0) === 0xfe80 || // link-local
+      (g[0] & 0xffc0) === 0xfec0 || // site-local (old)
+      (g[0] & 0xff00) === 0xff00 || // multicast
+      (g[0] === 0x2001 && g[1] === 0x0db8) // documentation
+    );
   }
   return false;
 }
@@ -84,6 +122,8 @@ async function assertPublic(raw: string, resolve: Resolver | null) {
   const host = new URL(raw).hostname;
   if (resolve && !ipv4Parts(host) && !host.includes(":")) {
     const addresses = await resolve(host);
+    // No answer can't be checked: don't fetch what can't be checked.
+    if (addresses.length === 0) throw new FetchBlocked("fetch_failed");
     if (addresses.some(isPrivateAddress)) throw new FetchBlocked("blocked_url");
   }
 }

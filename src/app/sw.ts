@@ -13,12 +13,16 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
-// Never cache sign-in routes or Supabase API calls: they carry personal,
-// per-session data that must not outlive a sign-out or a revoked invite.
+// Never cache sign-in pages, or anything from another site: Supabase calls
+// and Google Drive documents carry personal, per-session data that must not
+// outlive a sign-out or a revoked invite. Pages live under the base path
+// (/CookBook/login), so paths are matched by their end.
 const neverCache = {
   matcher: ({ url, sameOrigin }: { url: URL; sameOrigin: boolean }) =>
-    (sameOrigin && (url.pathname === "/login" || url.pathname.startsWith("/auth/"))) ||
-    /\/(auth|rest|storage|realtime)\/v1\//.test(url.pathname),
+    !sameOrigin ||
+    /\/login\/?$/.test(url.pathname) ||
+    /\/auth\//.test(url.pathname) ||
+    /\/(auth|rest|storage|realtime|functions)\/v1\//.test(url.pathname),
   handler: new NetworkOnly(),
 };
 

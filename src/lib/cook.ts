@@ -50,6 +50,8 @@ export class CookSync {
       show: (snapshot: CookSnapshot) => void;
       refetch: () => Promise<CookRevision | null>;
       onError: () => void;
+      /** The session isn't stored any more (finished on another screen). */
+      onGone?: () => void;
     },
   ) {}
 
@@ -88,10 +90,13 @@ export class CookSync {
     this.pending--;
     if (this.pending > 0) return;
     if (row && !this.stale) return this.accept(row);
-    // Something was held back, or a change failed: show what's stored.
+    // Something was held back, a change failed, or it found no session:
+    // show what's stored. `undefined`: couldn't tell (offline).
     this.stale = false;
-    const fresh = await this.opts.refetch().catch(() => null);
-    if (fresh && this.pending === 0) this.accept(fresh);
+    const fresh = await this.opts.refetch().catch(() => undefined);
+    if (this.pending > 0) return;
+    if (fresh) this.accept(fresh);
+    else if (fresh === null) this.opts.onGone?.();
   }
 
   private accept(row: CookRevision) {

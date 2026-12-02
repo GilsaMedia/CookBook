@@ -89,6 +89,36 @@ describe("helpers", () => {
     expect(isoMinutes("P1DT2H")).toBe(1560);
     expect(isoMinutes("PT0S")).toBeNull();
     expect(isoMinutes("soon")).toBeNull();
+    // Spellings real sites use.
+    expect(isoMinutes("P0Y0M0DT0H45M")).toBe(45);
+    expect(isoMinutes("PT45M0.000S")).toBe(45);
+    expect(isoMinutes("PT1.5H")).toBe(90);
+    expect(isoMinutes("P1M")).toBeNull();
+  });
+
+  it("finds ingredients in one string, in the older property, and inside mainEntity", () => {
+    const page = (data: object) =>
+      extractRecipePage(
+        `<html><head><script type="application/ld+json">${JSON.stringify(data)}</script></head><body></body></html>`,
+        "https://recipes.example.com/r",
+      );
+    const asString = page({
+      "@type": "Recipe",
+      name: "חומוס",
+      recipeIngredient: "1 כוס חומוס\n2 כפות טחינה",
+    });
+    expect(asString.fromJsonLd).toBe(true);
+    expect(asString.text).toContain("- 1 כוס חומוס\n- 2 כפות טחינה");
+    const older = page({ "@type": "Recipe", name: "פשטידה", ingredients: ["3 ביצים"] });
+    expect(older.text).toContain("- 3 ביצים");
+    const nested = page({
+      "@type": "WebPage",
+      mainEntity: { "@type": "Recipe", name: "עוגה", recipeIngredient: ["קמח"] },
+    });
+    expect(nested.fromJsonLd).toBe(true);
+    expect(nested.text).toContain("Title: עוגה");
+    // No ingredients at all: the page's own text is used instead.
+    expect(page({ "@type": "Recipe", name: "ריק" }).fromJsonLd).toBe(false);
   });
 
   it("decodes named and numeric entities", () => {

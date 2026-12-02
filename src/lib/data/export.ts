@@ -1,22 +1,9 @@
 import { supabase } from "@/lib/supabase/client";
 import { IMAGE_LINK_SECONDS, buildBackup, type Backup, type BackupRows } from "@/lib/export";
 import { importSourceImage, type CurrentBook } from "./book";
+import { allRows } from "./paged";
 
-const PAGE = 1000;
 const IMAGE_BUCKET = "recipe-images";
-
-/** Every row a query returns, a page at a time (the API returns at most 1,000). */
-async function all<T>(
-  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
-): Promise<T[]> {
-  const out: T[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await page(from, from + PAGE - 1);
-    if (error) throw error;
-    out.push(...(data ?? []));
-    if (!data || data.length < PAGE) return out;
-  }
-}
 
 /**
  * The whole book as an export: every recipe the user can see in it (an
@@ -25,7 +12,7 @@ async function all<T>(
 export async function exportBook(book: { id: string; name: string }): Promise<Backup> {
   const db = supabase();
   const [categories, recipes, ingredients, steps, images] = await Promise.all([
-    all((a, b) =>
+    allRows((a, b) =>
       db
         .from("categories")
         .select("id, name, position")
@@ -33,7 +20,7 @@ export async function exportBook(book: { id: string; name: string }): Promise<Ba
         .order("id")
         .range(a, b),
     ),
-    all((a, b) =>
+    allRows((a, b) =>
       db
         .from("recipes")
         .select(
@@ -43,7 +30,7 @@ export async function exportBook(book: { id: string; name: string }): Promise<Ba
         .order("id")
         .range(a, b),
     ),
-    all((a, b) =>
+    allRows((a, b) =>
       db
         .from("ingredients")
         .select(
@@ -53,7 +40,7 @@ export async function exportBook(book: { id: string; name: string }): Promise<Ba
         .order("id")
         .range(a, b),
     ),
-    all((a, b) =>
+    allRows((a, b) =>
       db
         .from("steps")
         .select("recipe_id, position, text")
@@ -61,7 +48,7 @@ export async function exportBook(book: { id: string; name: string }): Promise<Ba
         .order("id")
         .range(a, b),
     ),
-    all((a, b) =>
+    allRows((a, b) =>
       db
         .from("recipe_images")
         .select("recipe_id, position, storage_path, credit_name, credit_url")

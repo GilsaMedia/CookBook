@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { signIn } from "./helpers";
+import { admin, signIn, userId } from "./helpers";
 
 /** Signs in a fresh user and fills their book with the 8 sample recipes. */
 async function signInWithSampleBook(page: Parameters<typeof signIn>[0]) {
@@ -63,4 +63,50 @@ test("excluded ingredients show a warning, and nothing scrolls sideways at 360px
     .click();
   await expect(page.getByText("מכיל הל")).toBeVisible();
   expect(await overflow()).toBe(0);
+});
+
+test("a big book: every recipe's ingredients count, past the first 1,000", async ({ page }) => {
+  test.setTimeout(90_000);
+  const email = await signIn(page);
+  const db = admin();
+  const { data: book } = await db
+    .from("book_members")
+    .select("book_id")
+    .eq("user_id", await userId(email))
+    .eq("role", "owner")
+    .single();
+  const bookId = book!.book_id;
+  await db
+    .from("preferences")
+    .insert({ book_id: bookId, scope: "global", excluded_ingredients: ["הל"] });
+  // 150 recipes × 10 ingredients: 1,500 rows, each recipe with cardamom.
+  const { data: recipes } = await db
+    .from("recipes")
+    .insert(
+      Array.from({ length: 150 }, (_, i) => ({
+        book_id: bookId,
+        title: `עוגה ${i + 1}`,
+        status: "approved",
+        tags: [],
+      })),
+    )
+    .select("id");
+  const rows = recipes!.flatMap((r) =>
+    Array.from({ length: 10 }, (_, position) => ({
+      recipe_id: r.id,
+      book_id: bookId,
+      position,
+      display_text: position === 9 ? "קורט הל" : `מצרך ${position}`,
+      canonical_name: position === 9 ? "הל" : `מצרך ${position}`,
+    })),
+  );
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await db.from("ingredients").insert(rows.slice(i, i + 500));
+    expect(error).toBeNull();
+  }
+
+  await page.goto("/");
+  const grid = page.getByRole("list", { name: "מתכונים" });
+  await expect(grid.getByRole("listitem")).toHaveCount(150);
+  await expect(grid.getByText("מכיל הל")).toHaveCount(150);
 });

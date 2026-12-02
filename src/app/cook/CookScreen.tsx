@@ -97,6 +97,10 @@ function Cook({ recipe }: { recipe: RecipeDetail }) {
         show: setSnap,
         refetch: () => loadSession(recipe.id),
         onError: () => setError(he.cook.failed),
+        onGone: () => {
+          setSessionId(null);
+          setError(he.cook.ended);
+        },
       }),
     [recipe.id],
   );

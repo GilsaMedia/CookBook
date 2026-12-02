@@ -199,7 +199,9 @@ function Pick({
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string>();
   // Into the book the user is in, when it's theirs; else their first own book.
-  const [target, setTarget] = useState<{ id: string; name: string } | null>(null);
+  // undefined while loading: adding waits for it, or the recipes would go
+  // to the user's oldest book instead of the one shown.
+  const [target, setTarget] = useState<{ id: string; name: string } | null | undefined>(undefined);
   const everything = selected.size === recipes.length;
 
   useEffect(() => {
@@ -207,9 +209,9 @@ function Pick({
       (books) => {
         const own = books.filter((b) => b.role === "owner");
         const book = own.find((b) => b.id === selectedBookId()) ?? own[0];
-        if (book) setTarget({ id: book.id, name: book.name });
+        setTarget(book ? { id: book.id, name: book.name } : null);
       },
-      () => {},
+      () => setTarget(null),
     );
   }, []);
 
@@ -307,7 +309,8 @@ function Pick({
       )}
       <button
         type="button"
-        disabled={!!status || selected.size === 0}
+        // A whole book with nothing in it yet can still be followed.
+        disabled={!!status || target === undefined || (selected.size === 0 && recipes.length > 0)}
         onClick={add}
         className="press h-12 rounded-full bg-accent text-base font-semibold text-white disabled:opacity-60"
       >

@@ -240,7 +240,17 @@ export function ReviewForm({
                 onChange={(e) =>
                   setIngredients(
                     ingredients.map((x, j) =>
-                      j === i ? { ...x, display_text: e.target.value } : x,
+                      // The AI's reading of the old line (amount, unit, name)
+                      // no longer holds: the shopping list mustn't use it.
+                      j === i
+                        ? {
+                            ...x,
+                            display_text: e.target.value,
+                            quantity: null,
+                            unit: null,
+                            canonical_name: null,
+                          }
+                        : x,
                     ),
                   )
                 }

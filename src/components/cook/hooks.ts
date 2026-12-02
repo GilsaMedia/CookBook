@@ -27,9 +27,12 @@ export function useWakeLock(): boolean {
   useEffect(() => {
     if (!("wakeLock" in navigator)) return;
     let lock: WakeLockSentinel | null = null;
+    let requesting = false;
     let mounted = true;
     const acquire = async () => {
-      if (document.visibilityState !== "visible" || (lock && !lock.released)) return;
+      // One request at a time: two at once would leave one lock never released.
+      if (requesting || document.visibilityState !== "visible" || (lock && !lock.released)) return;
+      requesting = true;
       try {
         const next = await navigator.wakeLock.request("screen");
         if (mounted) lock = next;
@@ -37,6 +40,8 @@ export function useWakeLock(): boolean {
         if (mounted) setHeld(true);
       } catch {
         if (mounted) setHeld(false);
+      } finally {
+        requesting = false;
       }
     };
     acquire();
