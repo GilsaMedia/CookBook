@@ -48,9 +48,12 @@ export function createStore(backend: Backend, userId: () => Promise<string | nul
   };
 }
 
+/** Whether the browser itself says there's no connection. */
+export const knownOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+
 /** Whether a failure looks like having no connection (as opposed to a real refusal). */
 export function looksOffline(error: unknown): boolean {
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+  if (knownOffline()) return true;
   const text =
     error instanceof Error
       ? `${error.name} ${error.message}`

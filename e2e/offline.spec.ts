@@ -9,6 +9,11 @@ import { signIn } from "./helpers";
 // no worker, and cuts only the Supabase requests.
 test.use({ serviceWorkers: "block" });
 
+// The Supabase client retries a failed request for several seconds before it
+// gives up, and only then does the app fall back to the device copy. (With the
+// browser itself offline the fallback is immediate; this test can't toggle that.)
+const LOAD = 25_000;
+
 test("the book kept on the device opens when Supabase can't be reached", async ({ page }) => {
   test.setTimeout(120_000);
   const email = await signIn(page);
@@ -27,44 +32,7 @@ test("the book kept on the device opens when Supabase can't be reached", async (
 
   // The library opens from the device copy...
   await page.reload();
-  try {
-    await expect(banner).toBeVisible();
-  } catch (e) {
-    // What the page and the device store held, to tell a test problem from an app one.
-    const state = await page.evaluate(async () => {
-      const keys = await new Promise<unknown>((resolve) => {
-        const open = indexedDB.open("cookbook-offline");
-        open.onerror = () => resolve("no db");
-        open.onsuccess = () => {
-          const db = open.result;
-          if (!db.objectStoreNames.contains("kv")) return resolve("no store");
-          const tx = db.transaction("kv").objectStore("kv").getAll();
-          const keysReq = db.transaction("kv").objectStore("kv").getAllKeys();
-          tx.onsuccess = () =>
-            (keysReq.onsuccess = () =>
-              resolve(
-                keysReq.result.map((k, i) => [
-                  k,
-                  (tx.result[i] as { userId?: string; savedAt?: string })?.userId,
-                  (tx.result[i] as { savedAt?: string })?.savedAt,
-                ]),
-              ));
-        };
-      });
-      const stored = Object.keys(localStorage).filter((k) => k.includes("auth-token"));
-      const session = stored.length ? JSON.parse(localStorage.getItem(stored[0])!) : null;
-      return {
-        url: location.pathname,
-        online: navigator.onLine,
-        idb: keys,
-        sessionUser: session?.user?.id,
-        sessionExpiresIn: session?.expires_at ? session.expires_at - Date.now() / 1000 : null,
-        text: document.body.innerText.slice(0, 400),
-      };
-    });
-    console.log("OFFLINE DIAGNOSTIC", JSON.stringify(state));
-    throw e;
-  }
+  await expect(banner).toBeVisible({ timeout: LOAD });
   await expect(page.getByRole("list", { name: "מתכונים" }).getByRole("listitem")).toHaveCount(8);
 
   // ...and so does a recipe.
@@ -72,7 +40,9 @@ test("the book kept on the device opens when Supabase can't be reached", async (
     .getByRole("list", { name: "מתכונים" })
     .getByRole("link", { name: /מרק עדשים כתומות/ })
     .click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("מרק עדשים כתומות");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("מרק עדשים כתומות", {
+    timeout: LOAD,
+  });
   await expect(page.getByText("2 כוסות עדשים כתומות, שטופות")).toBeVisible();
   await expect(banner).toBeVisible();
 });
