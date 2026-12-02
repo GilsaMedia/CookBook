@@ -203,6 +203,6 @@ test("heart a recipe, note that it worked, and find it under מועדפים", as
   await expect(page.getByText("בושל פעם אחת")).toBeVisible();
 
   await page.goto("/");
-  await page.getByRole("button", { name: /^♥\s*מועדפים/ }).click();
+  await page.getByRole("button", { name: /^מועדפים/ }).click();
   await expect(page.getByRole("list", { name: "מתכונים" }).getByRole("listitem")).toHaveCount(1);
 });
