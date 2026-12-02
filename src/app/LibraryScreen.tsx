@@ -15,6 +15,7 @@ import { getAccessRequests } from "@/lib/data/access";
 import { addItem, addToTray, getMeal, recipeServings, swapItem, type Meal } from "@/lib/data/meals";
 import { mealLabel } from "@/lib/meals/format";
 import { incomingShares, syncSharedBooks, type IncomingShare } from "@/lib/data/sharing";
+import { countSubmissions } from "@/lib/data/inbox";
 import { listMarked } from "@/lib/data/marks";
 import { isDemo } from "@/lib/demo";
 import type { Library } from "@/lib/recipes/types";
@@ -28,6 +29,7 @@ export function LibraryScreen() {
   const [incoming, setIncoming] = useState<IncomingShare[]>([]);
   const isAdmin = !!useAccess()?.isAdmin;
   const [waiting, setWaiting] = useState(0);
+  const [submissions, setSubmissions] = useState(0);
   const [favorites, setFavorites] = useState<Set<string> | null>(null);
 
   useEffect(() => {
@@ -73,6 +75,19 @@ export function LibraryScreen() {
   const library = state.status === "ready" ? state.library : null;
   const bookId = library?.bookId ?? null;
 
+  // Owners: recipes waiting for a decision. Contributors: their own, not approved yet.
+  useEffect(() => {
+    if (isDemo || !bookId) return;
+    let live = true;
+    countSubmissions(bookId).then(
+      (n) => live && setSubmissions(n),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [bookId]);
+
   // The person's hearts; without them (not migrated yet) the chip simply doesn't show.
   useEffect(() => {
     if (isDemo || !bookId) return;
@@ -117,6 +132,14 @@ export function LibraryScreen() {
               }`}
             >
               {waiting ? he.access.requestsCount(waiting) : he.access.requests}
+            </Link>
+          )}
+          {submissions > 0 && (
+            <Link
+              href="/inbox"
+              className="press flex h-11 items-center px-3 text-sm font-semibold text-accent"
+            >
+              {he.inbox.link(submissions)}
             </Link>
           )}
           {library?.isOwner && library.recipes.length > 0 && (
