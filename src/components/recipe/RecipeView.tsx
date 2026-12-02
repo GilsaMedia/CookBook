@@ -1,24 +1,46 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import { AddToMealButton } from "@/components/meals/AddToMealButton";
 import { RecipeImage } from "@/components/recipe/RecipeImage";
+import { VersionPanel } from "@/components/recipe/VersionPanel";
+import { ServingsStepper } from "@/components/recipe/ServingsStepper";
 import { WarningChip } from "@/components/recipe/WarningChip";
 import { he } from "@/i18n/he";
 import { isDemo } from "@/lib/demo";
 import { formatMinutes, hostOf } from "@/lib/recipes/format";
+import { scaleFactor, scaleText } from "@/lib/recipes/scale";
 import type { RecipeDetail } from "@/lib/recipes/types";
+import { applyVersion, pickVersion, type RecipeVersion } from "@/lib/recipes/versions";
 
 const chip = "inline-flex items-center rounded-full bg-white px-3 py-1 text-sm ring-1 ring-rule";
 const tagChip =
   "inline-flex items-center rounded-full bg-accent/10 px-3 py-1 text-sm font-medium text-accent";
 
 /** Recipe page (screen 2): the view, given a loaded recipe. */
-export function RecipeView({ recipe }: { recipe: RecipeDetail }) {
+export function RecipeView({
+  recipe: base,
+  initialVersions = [],
+}: {
+  recipe: RecipeDetail;
+  /** The signed-in person's own versions of this recipe. */
+  initialVersions?: RecipeVersion[];
+}) {
+  const [versions, setVersions] = useState(initialVersions);
+  // Opens on the person's default version, if they set one.
+  const [versionId, setVersionId] = useState<string | null>(
+    () => pickVersion(initialVersions, null)?.id ?? null,
+  );
+  const recipe = applyVersion(base, versions.find((v) => v.id === versionId) ?? null);
+  const original = recipe.servings ? Math.round(recipe.servings) : null;
+  const [chosen, setChosen] = useState<number | null>(original);
+  const factor = scaleFactor(original, chosen);
   const chips = [
     recipe.categoryName,
     recipe.dishRole ? he.dishRole[recipe.dishRole] : null,
     recipe.cuisine,
     recipe.totalMinutes ? formatMinutes(recipe.totalMinutes) : null,
-    recipe.servings ? he.recipe.servings(recipe.servings) : null,
   ].filter((c): c is string => Boolean(c));
 
   return (
@@ -108,10 +130,20 @@ export function RecipeView({ recipe }: { recipe: RecipeDetail }) {
         </Link>
       )}
 
+      {!isDemo && (
+        <VersionPanel
+          recipeId={recipe.id}
+          versions={versions}
+          selectedId={versionId}
+          onSelect={setVersionId}
+          onChange={setVersions}
+        />
+      )}
+
       <div className="flex gap-3">
         <AddToMealButton recipeId={recipe.id} bookId={recipe.bookId ?? null} />
         <Link
-          href={`/cook?id=${recipe.id}`}
+          href={`/cook?id=${recipe.id}${chosen && chosen !== original ? `&servings=${chosen}` : ""}&version=${versionId ?? "original"}`}
           className="press flex h-12 flex-1 items-center justify-center rounded-full bg-white px-5 text-base font-semibold text-accent ring-1 ring-rule"
         >
           {he.recipe.cookMode}
@@ -123,10 +155,13 @@ export function RecipeView({ recipe }: { recipe: RecipeDetail }) {
           <h2 id="ingredients" className="text-xl font-bold">
             {he.recipe.ingredients}
           </h2>
+          {original && chosen && (
+            <ServingsStepper value={chosen} original={original} onChange={setChosen} />
+          )}
           <ul className="flex flex-col divide-y divide-rule rounded-2xl bg-white ring-1 ring-rule">
             {recipe.ingredients.map((i) => (
               <li key={i.id} className="flex items-baseline gap-2 px-4 py-3 text-base">
-                <span className="flex-1">{i.displayText}</span>
+                <span className="flex-1">{scaleText(i.displayText, factor)}</span>
                 {i.optional && <span className="text-xs text-muted">{he.recipe.optional}</span>}
               </li>
             ))}

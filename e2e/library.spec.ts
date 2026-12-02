@@ -110,3 +110,61 @@ test("a big book: every recipe's ingredients count, past the first 1,000", async
   await expect(grid.getByRole("listitem")).toHaveCount(150);
   await expect(grid.getByText("מכיל הל")).toHaveCount(150);
 });
+
+test("the servings stepper scales the ingredients and carries into cook mode", async ({ page }) => {
+  await signInWithSampleBook(page);
+  await page
+    .getByRole("list", { name: "מתכונים" })
+    .getByRole("link", { name: /מרק עדשים/ })
+    .click();
+  await expect(page.getByText("2 כוסות עדשים כתומות, שטופות")).toBeVisible();
+
+  await page.getByRole("button", { name: "יותר מנות" }).click();
+  await expect(page.getByText(/^המתכון המקורי:/)).toBeVisible();
+  const doubled = page.getByRole("button", { name: "פחות מנות" });
+  await expect(doubled).toBeEnabled();
+
+  // Scaled text replaces the original line; a line with no amount stays.
+  await expect(page.getByText("2 כוסות עדשים כתומות, שטופות")).toHaveCount(0);
+
+  // Cook mode opens at the chosen servings.
+  await page.getByRole("link", { name: "מצב בישול" }).click();
+  await expect(page).toHaveURL(/servings=\d+/);
+  await expect(page.getByRole("group", { name: "מספר מנות" })).toBeVisible();
+});
+
+test("my version: copy, edit a line, make it the default, and cook mode follows", async ({
+  page,
+}) => {
+  await signInWithSampleBook(page);
+  await page
+    .getByRole("list", { name: "מתכונים" })
+    .getByRole("link", { name: /מרק עדשים/ })
+    .click();
+  await expect(page.getByText("1 כפית כמון")).toBeVisible();
+
+  await page.getByRole("button", { name: "הגרסה שלי +" }).click();
+  await expect(page.getByRole("button", { name: "הגרסה שלי", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const line = page.getByRole("textbox", { name: "מצרך 5" });
+  await expect(line).toHaveValue("1 כפית כמון");
+  await line.fill("2 כפיות כמון");
+  await line.blur();
+  await page.getByRole("button", { name: "לפתוח תמיד בגרסה הזו" }).click();
+  await page.getByRole("button", { name: "סיום" }).click();
+  await expect(page.getByText("2 כפיות כמון")).toBeVisible();
+
+  // The next visit opens on the default; the recipe itself is one tap away.
+  await page.reload();
+  await expect(page.getByText("2 כפיות כמון")).toBeVisible();
+  await page.getByRole("button", { name: "המתכון המקורי" }).click();
+  await expect(page.getByText("1 כפית כמון")).toBeVisible();
+
+  // Cook mode follows the version shown on the page.
+  // It's the default now, so its name carries "נפתחת תמיד" for screen readers.
+  await page.getByRole("button", { name: /^הגרסה שלי \(נפתחת תמיד\)$/ }).click();
+  await page.getByRole("link", { name: "מצב בישול" }).click();
+  await expect(page.getByText("2 כפיות כמון").first()).toBeVisible();
+});

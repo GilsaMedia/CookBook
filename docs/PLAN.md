@@ -417,6 +417,33 @@ Stop and ask before changing any RLS policy written in Prompt 2.
 After each step: ✅ [what was done] — [files]
 ```
 
+### Prompt 10 — Scaling, versions and notes (split into 10a, 10b, 10c)
+
+```text
+## Objective
+Let the family make a recipe theirs: change the servings anywhere, keep their own version, and remember what worked.
+
+## Context
+Read CLAUDE.md, PRD §8 and §13.4. Meal items and the shopping list already scale by servings.
+
+## Target State
+- 10a, servings: a stepper on the recipe page and in cook mode (the recipe page passes its choice on as ?servings=). Pure functions in src/lib/recipes/scale.ts scale the amount at the start of an ingredient line (whole, decimal, fraction, range) and leave lines without one alone. Ingredient ids stay the same, so cook-mode checks survive.
+- 10b, versions: "הגרסה שלי" copies a recipe into recipe_versions (+ version ingredients/steps, source credit, default flag); the default version is what the page, cook mode and meal items show.
+- 10c, notes: favorites, "עבד / לא עבד", free-text notes per recipe, and a one-tap "בישלתי" at the end of cook mode.
+
+## Constraints
+- Only make changes directly requested. No schema change in 10a. New tables follow the book_id + RLS rules.
+
+## Acceptance Criteria
+- [ ] 10a: unit tests for scaleText; Playwright: step the servings up, see amounts change, open cook mode at the same servings
+- [ ] 10b/10c: RLS cases in supabase/tests/rls.test.ts
+
+## Progress
+After each step: ✅ [what was done] — [files]
+✅ 10a servings stepper — src/lib/recipes/scale.ts, ServingsStepper.tsx, RecipeView.tsx, CookScreen.tsx
+✅ 10b my version — migration 20261202100000_recipe_versions.sql (one table, ingredients/steps as JSON, personal, one default per person), src/lib/recipes/versions.ts, src/lib/data/versions.ts, VersionPanel.tsx, supabase/tests/versions.test.ts. Left for later: a meal dish using a version in the shopping list, and versions in the JSON export.
+```
+
 ### Phase 2 prompts (outline — run in this order)
 
 Write each in the same shape as the prompts above when you reach it. The scope for each:

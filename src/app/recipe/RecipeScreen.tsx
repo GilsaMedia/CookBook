@@ -6,10 +6,15 @@ import { useEffect, useState } from "react";
 import { RecipeView } from "@/components/recipe/RecipeView";
 import { he } from "@/i18n/he";
 import { getRecipe } from "@/lib/data";
+import { isDemo } from "@/lib/demo";
+import { listVersions } from "@/lib/data/versions";
+import type { RecipeVersion } from "@/lib/recipes/versions";
 import type { RecipeDetail } from "@/lib/recipes/types";
 
 type State =
-  { status: "loading" } | { status: "error" } | { status: "ready"; recipe: RecipeDetail | null };
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; recipe: RecipeDetail | null; versions: RecipeVersion[] };
 
 /** Recipe page for ?id=. A new id remounts the loader, so it starts fresh. */
 export function RecipeScreen() {
@@ -23,8 +28,12 @@ function RecipeLoader({ id }: { id: string }) {
 
   useEffect(() => {
     let live = true;
-    getRecipe(id).then(
-      (recipe) => live && setState({ status: "ready", recipe }),
+    Promise.all([
+      getRecipe(id),
+      // A missing versions table (not migrated yet) must not hide the recipe.
+      isDemo ? Promise.resolve([]) : listVersions(id).catch(() => [] as RecipeVersion[]),
+    ]).then(
+      ([recipe, versions]) => live && setState({ status: "ready", recipe, versions }),
       () => live && setState({ status: "error" }),
     );
     return () => {
@@ -53,5 +62,5 @@ function RecipeLoader({ id }: { id: string }) {
       </div>
     );
   }
-  return <RecipeView recipe={state.recipe} />;
+  return <RecipeView recipe={state.recipe} initialVersions={state.versions} />;
 }

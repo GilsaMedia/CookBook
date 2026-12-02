@@ -716,6 +716,63 @@ export type Database = {
           },
         ];
       };
+      recipe_versions: {
+        Row: {
+          book_id: string;
+          created_at: string;
+          id: string;
+          ingredients: Json;
+          is_default: boolean;
+          name: string;
+          recipe_id: string;
+          source_credit: string | null;
+          steps: Json;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          book_id: string;
+          created_at?: string;
+          id?: string;
+          ingredients?: Json;
+          is_default?: boolean;
+          name?: string;
+          recipe_id: string;
+          source_credit?: string | null;
+          steps?: Json;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          book_id?: string;
+          created_at?: string;
+          id?: string;
+          ingredients?: Json;
+          is_default?: boolean;
+          name?: string;
+          recipe_id?: string;
+          source_credit?: string | null;
+          steps?: Json;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "recipe_versions_recipe_id_book_id_fkey";
+            columns: ["recipe_id", "book_id"];
+            isOneToOne: false;
+            referencedRelation: "recipes";
+            referencedColumns: ["id", "book_id"];
+          },
+          {
+            foreignKeyName: "recipe_versions_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       recipes: {
         Row: {
           active_minutes: number | null;
@@ -1169,6 +1226,7 @@ export type Database = {
           share_id: string;
         }[];
       };
+      version_set_default: { Args: { p_version: string }; Returns: undefined };
     };
     Enums: {
       dish_role: "main" | "side" | "salad" | "soup" | "dessert" | "pastry" | "spread" | "drink";
