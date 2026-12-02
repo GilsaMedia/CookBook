@@ -72,8 +72,8 @@ test("a dish that uses my version is shopped from the version", async ({ page })
   await page.getByRole("button", { name: "סיום" }).click();
 
   await page.getByRole("button", { name: "הוספה לארוחה +" }).click();
-  await page.goto("/meals");
-  await page.getByRole("link", { name: /מגש/ }).first().click();
+  await page.goto("/");
+  await page.getByRole("link", { name: /^מגש: / }).click();
   await page.getByRole("button", { name: "מצרכים: מרק עדשים כתומות" }).click();
   await page.getByLabel("הגרסה של מרק עדשים כתומות").selectOption({ label: "הגרסה שלי" });
 
