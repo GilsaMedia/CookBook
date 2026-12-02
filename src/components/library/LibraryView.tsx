@@ -7,6 +7,7 @@ import { cardMeta } from "@/lib/recipes/format";
 import type { Library, RecipeCard } from "@/lib/recipes/types";
 import { searchItems } from "@/lib/search/hebrew";
 import { RecipeImage } from "@/components/recipe/RecipeImage";
+import { WhatCanIMake } from "@/components/library/WhatCanIMake";
 import { WarningChip } from "@/components/recipe/WarningChip";
 import { useTray } from "@/components/meals/TrayProvider";
 
@@ -149,6 +150,7 @@ export function LibraryView({
 
       {idle && home}
 
+      {!pick && <WhatCanIMake recipes={library.recipes} />}
       <div
         role="group"
         aria-label={he.library.categoriesLabel}

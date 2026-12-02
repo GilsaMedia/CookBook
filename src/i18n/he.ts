@@ -21,6 +21,18 @@ export const he = {
     loadFailed: "לא הצלחנו לטעון. כדאי לבדוק את החיבור ולנסות שוב.",
   },
   library: {
+    pantry: {
+      open: "מה אפשר להכין?",
+      close: "סגירה",
+      label: "מה יש לך בבית? (מפרידים בפסיק)",
+      placeholder: "גזר, בצל, ביצים",
+      results: "מתכונים שמתאימים",
+      none: "אין בספר מתכון שמשתמש בכל אלה.",
+      allHere: "יש לך הכול (חוץ ממה שיש בכל בית)",
+      missing: (have: number, total: number, names: string) =>
+        `יש לך ${have} מתוך ${total} · חסר: ${names}`,
+      more: (n: number) => `ועוד ${n} מתכונים`,
+    },
     favorites: "מועדפים",
     searchLabel: "חיפוש מתכון",
     searchPlaceholder: "חיפוש מתכון או מצרך…",
@@ -66,6 +78,14 @@ export const he = {
     servingsFewer: "פחות מנות",
     servingsMore: "יותר מנות",
     servingsScaled: (original: number) => `המתכון המקורי: ${original} מנות`,
+    tags: {
+      label: "תגיות",
+      add: "הוספת תגית",
+      addButton: "הוספה",
+      placeholder: "לשבת, מהיר, ילדים אוהבים…",
+      remove: (tag: string) => `הסרת התגית ${tag}`,
+      failed: "השמירה לא הצליחה. נסו שוב.",
+    },
     marks: {
       label: "הזיכרון שלי",
       favorite: "מועדף",
