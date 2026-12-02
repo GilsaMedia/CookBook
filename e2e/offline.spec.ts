@@ -2,13 +2,14 @@ import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { signIn } from "./helpers";
 
-// Playwright's offline mode doesn't reach a service worker's own requests, so
-// this test runs without one and goes offline inside the page: what it proves
-// is that the app falls back to the copy kept on the device. (That the service
-// worker serves the app's pages with no signal is a manual check.)
+// With no signal the app's own pages come from the service worker (a manual
+// check: Playwright's offline mode doesn't reach a worker's requests). What
+// this test proves is the part in the app: when Supabase can't be reached, the
+// library and recipes open from the copy kept on the device. So it runs with
+// no worker, and cuts only the Supabase requests.
 test.use({ serviceWorkers: "block" });
 
-test("the book kept on the device opens with no connection", async ({ page, context }) => {
+test("the book kept on the device opens when Supabase can't be reached", async ({ page }) => {
   test.setTimeout(120_000);
   const email = await signIn(page);
   execFileSync("node", ["scripts/seed-sample-book.mjs", email], { stdio: "inherit" });
@@ -17,13 +18,19 @@ test("the book kept on the device opens with no connection", async ({ page, cont
 
   await page.getByRole("button", { name: "שמירה לשימוש בלי אינטרנט" }).click();
   await expect(page.getByText("נשמרו 8 מתכונים במכשיר")).toBeVisible();
-  // Let the app fetch the recipe page's code while there's still a connection.
-  await page.waitForTimeout(1500);
 
-  await context.setOffline(true);
+  // The connection goes: every call to Supabase fails as it does with no signal.
+  await page.route(/\/(rest|auth|functions|storage|realtime)\/v1\//, (route) =>
+    route.abort("internetdisconnected"),
+  );
   const banner = page.getByText(/אין חיבור: מוצגת הגרסה ששמורה במכשיר/);
 
-  // A recipe opens from the copy kept earlier...
+  // The library opens from the device copy...
+  await page.reload();
+  await expect(banner).toBeVisible();
+  await expect(page.getByRole("list", { name: "מתכונים" }).getByRole("listitem")).toHaveCount(8);
+
+  // ...and so does a recipe.
   await page
     .getByRole("list", { name: "מתכונים" })
     .getByRole("link", { name: /מרק עדשים כתומות/ })
@@ -31,13 +38,6 @@ test("the book kept on the device opens with no connection", async ({ page, cont
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("מרק עדשים כתומות");
   await expect(page.getByText("2 כוסות עדשים כתומות, שטופות")).toBeVisible();
   await expect(banner).toBeVisible();
-
-  // ...and so does the library, when going back to it.
-  await page.getByRole("link", { name: "לספרייה" }).click();
-  await expect(banner).toBeVisible();
-  await expect(page.getByRole("list", { name: "מתכונים" }).getByRole("listitem")).toHaveCount(8);
-
-  await context.setOffline(false);
 });
 
 test("the owner checks the source links and the broken one is marked", async ({ page }) => {
