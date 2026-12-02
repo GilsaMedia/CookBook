@@ -442,6 +442,7 @@ Read CLAUDE.md, PRD §8 and §13.4. Meal items and the shopping list already sca
 After each step: ✅ [what was done] — [files]
 ✅ 10a servings stepper — src/lib/recipes/scale.ts, ServingsStepper.tsx, RecipeView.tsx, CookScreen.tsx
 ✅ 10b my version — migration 20261202100000_recipe_versions.sql (one table, ingredients/steps as JSON, personal, one default per person), src/lib/recipes/versions.ts, src/lib/data/versions.ts, VersionPanel.tsx, supabase/tests/versions.test.ts. Left for later: a meal dish using a version in the shopping list, and versions in the JSON export.
+✅ 10c memory — migration 20261202110000_recipe_marks.sql (favorite, worked/didn't, note, cooked count; private per person; mark_cooked RPC), src/lib/data/marks.ts, MarksPanel.tsx, מועדפים chip in LibraryView, "בישלתי" in cook mode, supabase/tests/marks.test.ts
 ```
 
 ### Phase 2 prompts (outline — run in this order)

@@ -716,6 +716,57 @@ export type Database = {
           },
         ];
       };
+      recipe_marks: {
+        Row: {
+          book_id: string;
+          cooked_count: number;
+          favorite: boolean;
+          last_cooked_at: string | null;
+          note: string;
+          outcome: Database["public"]["Enums"]["recipe_outcome"] | null;
+          recipe_id: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          book_id: string;
+          cooked_count?: number;
+          favorite?: boolean;
+          last_cooked_at?: string | null;
+          note?: string;
+          outcome?: Database["public"]["Enums"]["recipe_outcome"] | null;
+          recipe_id: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          book_id?: string;
+          cooked_count?: number;
+          favorite?: boolean;
+          last_cooked_at?: string | null;
+          note?: string;
+          outcome?: Database["public"]["Enums"]["recipe_outcome"] | null;
+          recipe_id?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "recipe_marks_recipe_id_book_id_fkey";
+            columns: ["recipe_id", "book_id"];
+            isOneToOne: false;
+            referencedRelation: "recipes";
+            referencedColumns: ["id", "book_id"];
+          },
+          {
+            foreignKeyName: "recipe_marks_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       recipe_versions: {
         Row: {
           book_id: string;
@@ -1227,6 +1278,20 @@ export type Database = {
         }[];
       };
       version_set_default: { Args: { p_version: string }; Returns: undefined };
+      mark_cooked: {
+        Args: { p_recipe: string };
+        Returns: {
+          book_id: string;
+          cooked_count: number;
+          favorite: boolean;
+          last_cooked_at: string | null;
+          note: string;
+          outcome: Database["public"]["Enums"]["recipe_outcome"] | null;
+          recipe_id: string;
+          updated_at: string;
+          user_id: string;
+        };
+      };
     };
     Enums: {
       dish_role: "main" | "side" | "salad" | "soup" | "dessert" | "pastry" | "spread" | "drink";
@@ -1248,6 +1313,7 @@ export type Database = {
       ingredient_unit: "g" | "ml" | "unit";
       meal_status: "draft" | "done" | "closed";
       member_role: "owner" | "contributor" | "viewer";
+      recipe_outcome: "worked" | "didnt";
       preference_scope: "global" | "category" | "recipe";
       recipe_status: "draft" | "pending" | "approved" | "rejected";
       share_status: "pending" | "accepted" | "declined";
@@ -1396,6 +1462,7 @@ export const Constants = {
       meal_status: ["draft", "done", "closed"],
       member_role: ["owner", "contributor", "viewer"],
       preference_scope: ["global", "category", "recipe"],
+      recipe_outcome: ["worked", "didnt"],
       recipe_status: ["draft", "pending", "approved", "rejected"],
       share_status: ["pending", "accepted", "declined"],
     },

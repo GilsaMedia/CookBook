@@ -10,6 +10,7 @@ import { IngredientsSheet } from "@/components/cook/IngredientsSheet";
 import { ServingsStepper } from "@/components/recipe/ServingsStepper";
 import { he } from "@/i18n/he";
 import { getRecipe } from "@/lib/data";
+import { markCooked } from "@/lib/data/marks";
 import { listVersions } from "@/lib/data/versions";
 import { applyVersion, pickVersion, type RecipeVersion } from "@/lib/recipes/versions";
 import {
@@ -226,6 +227,17 @@ function Cook({ recipe: plain, versions }: { recipe: RecipeDetail; versions: Rec
     setPhase("cooking");
   }
 
+  // "בישלתי": counts one cook, then closes the session like "סיימתי".
+  async function cooked() {
+    try {
+      if (!isDemo) await markCooked(recipe.id);
+    } catch {
+      setError(he.cook.cookedFailed);
+      return;
+    }
+    await finish();
+  }
+
   async function finish() {
     if (sessionId) await endSession(sessionId).catch(() => {});
     router.push(`/recipe?id=${recipe.id}`);
@@ -356,14 +368,26 @@ function Cook({ recipe: plain, versions }: { recipe: RecipeDetail; versions: Rec
             {he.cook.next}
           </button>
         ) : (
-          <button
-            type="button"
-            onClick={finish}
-            disabled={phase !== "cooking"}
-            className={`${bigButton} bg-accent text-white`}
-          >
-            {he.cook.finish}
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={finish}
+              disabled={phase !== "cooking"}
+              className={`${bigButton} bg-white ring-1 ring-rule`}
+            >
+              {he.cook.finish}
+            </button>
+            {!isDemo && (
+              <button
+                type="button"
+                onClick={cooked}
+                disabled={phase !== "cooking"}
+                className={`${bigButton} bg-accent text-white`}
+              >
+                {he.cook.cooked}
+              </button>
+            )}
+          </>
         )}
       </footer>
 
