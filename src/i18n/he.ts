@@ -20,6 +20,23 @@ export const he = {
     loading: "טוענים…",
     loadFailed: "לא הצלחנו לטעון. כדאי לבדוק את החיבור ולנסות שוב.",
   },
+  kitchen: {
+    title: "המטבח שלי",
+    hint: "כמה תנורים וכמה להבות יש לכם. הבונה לא יציע מנות שלא יתאימו, והארוחה תתריע על התנגשויות.",
+    ovens: "תנורים",
+    burners: "להבות",
+    less: (what: string) => `פחות ${what}`,
+    more: (what: string) => `יותר ${what}`,
+    failed: "השמירה לא הצליחה. נסו שוב.",
+    ovenClash: (titles: string, temps: number[], have: number) =>
+      temps.length > 1
+        ? `${titles} צריכות תנור בטמפרטורות שונות (${temps.join("°, ")}°), ויש ${have === 1 ? "תנור אחד" : `${have} תנורים`}.`
+        : `${titles} צריכות תנור יחד, ויש ${have === 1 ? "תנור אחד" : `${have} תנורים`}.`,
+    burnersClash: (n: number, have: number) => `${n} מנות על הכיריים ויש רק ${have} להבות.`,
+    loadWarning: (minutes: number, ahead: string[]) =>
+      `כ־${minutes} דקות עבודה פעילה ביום הארוחה.` +
+      (ahead.length ? ` אפשר להכין מראש: ${ahead.join(", ")}.` : ""),
+  },
   diet: {
     label: "התאמה לתזונה",
     note: "לפי המצרכים בלבד: כדאי לבדוק לפני שמגישים.",
@@ -431,6 +448,9 @@ export const he = {
     empty: "אין מה להשלים: הארוחה מלאה, או שאין בספר מתכון מתאים.",
     noneFit: (slot: string) => `לא נמצא מתכון מתאים ל${slot}.`,
     reset: "התחלה מחדש",
+    why: "למה זה מתאים? (Claude)",
+    whyBusy: "Claude חושב…",
+    whyFailed: "לא הצלחנו לקבל הסבר. נסו שוב.",
   },
   inbox: {
     title: "תיבת האישורים",

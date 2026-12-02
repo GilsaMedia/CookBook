@@ -36,6 +36,7 @@ const TASKS: Record<string, { maxChars: number }> = {
   import_url: { maxChars: 2_048 }, // a recipe page's address
   split_document: { maxChars: 150_000 }, // a numbered piece of a cookbook document
   structure_photo: { maxChars: 2_000_000 }, // a photo, as base64 of a JPEG
+  explain_menu: { maxChars: 4_000 }, // a menu's dishes and the rules' reasons
 };
 
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
@@ -107,8 +108,8 @@ Deno.serve(async (req) => {
   if (verdict !== "ok") return reply(verdict === "not_member" ? 403 : 429, { error: verdict });
 
   // Where the recipes are in a document: the app then imports each one.
-  if (body.task === "split_document") {
-    const split = await callAiServer("split_document", body.input);
+  if (body.task === "split_document" || body.task === "explain_menu") {
+    const split = await callAiServer(body.task, body.input);
     if (split.error)
       return reply(split.error === "ai_unavailable" ? 503 : 502, { error: split.error });
     return reply(200, { result: split.result });

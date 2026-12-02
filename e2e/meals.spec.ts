@@ -135,3 +135,28 @@ test("the menu builder completes a meal, with reasons, and lock and swap", async
   await builder.getByRole("button", { name: "הוספת הכול לארוחה" }).click();
   await expect(dishes).toHaveCount(1 + count);
 });
+
+test("two oven temperatures clash in one oven, and not once the kitchen has two", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const email = await signIn(page);
+  execFileSync("node", ["scripts/seed-sample-book.mjs", email], { stdio: "inherit" });
+  await page.goto("/");
+  for (const title of ["סלמון בתנור עם לימון ושום", "עוגת תפוזים בחושה עם הל"]) {
+    await page.getByRole("button", { name: `הוספה לארוחה: ${title}` }).click();
+    await expect(page.getByRole("button", { name: `כבר בארוחה: ${title}` })).toBeVisible();
+  }
+  await page.getByRole("link", { name: /^מגש: / }).click();
+  const clash = page.getByRole("list", { name: "המטבח שלי" });
+  await expect(clash).toContainText("בטמפרטורות שונות (175°, 220°)");
+  const meal = page.url();
+
+  // The owner's kitchen: a second oven ends the clash.
+  await page.goto("/book");
+  await page.getByRole("button", { name: "יותר תנורים" }).click();
+  await expect(page.getByRole("button", { name: "פחות תנורים" })).toBeEnabled();
+  await page.goto(meal);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^מגש הארוחה/);
+  await expect(clash).toHaveCount(0);
+});

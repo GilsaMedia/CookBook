@@ -97,3 +97,25 @@ export async function findRecipes(
   }
   return results.flat();
 }
+
+const explainSchema = z.object({ summary: z.string().trim().min(1).max(1000) });
+
+/**
+ * Asks Claude why a menu works, from the dishes and the reasons the rules
+ * gave (nothing else is sent). One AI call, counted against the book's
+ * daily limit like an import.
+ */
+export async function explainMenu(
+  bookId: string,
+  picks: { title: string; slot: string; reasons: string[] }[],
+  alreadyInMeal: string[],
+): Promise<string> {
+  const input = JSON.stringify({ already_in_meal: alreadyInMeal, added: picks }).slice(0, 4_000);
+  const { data, error } = await supabase().functions.invoke("ai", {
+    body: { task: "explain_menu", bookId, input },
+  });
+  if (error) throw new AiError("ai_failed");
+  const parsed = explainSchema.safeParse(data?.result);
+  if (!parsed.success) throw new AiError("invalid");
+  return parsed.data.summary;
+}

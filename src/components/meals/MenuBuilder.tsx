@@ -3,6 +3,10 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { he } from "@/i18n/he";
+import { getKitchen } from "@/lib/data/kitchen";
+import { explainMenu } from "@/lib/ai/client";
+import { DEFAULT_KITCHEN, kitchenWarnings, type Kitchen } from "@/lib/meals/kitchen";
+import { KitchenWarnings } from "@/components/meals/KitchenWarnings";
 import { listMarked } from "@/lib/data/marks";
 import { isDemo } from "@/lib/demo";
 import {
@@ -57,6 +61,10 @@ export function MenuBuilder({
   const [skip, setSkip] = useState<string[]>([]);
   const [marked, setMarked] = useState<{ favorites: Set<string>; didnt: Set<string> }>();
   const [busy, setBusy] = useState(false);
+  const [kitchen, setKitchen] = useState<Kitchen>(DEFAULT_KITCHEN);
+  const [why, setWhy] = useState<{ status: "idle" | "busy" | "failed" | "done"; text?: string }>({
+    status: "idle",
+  });
 
   // Favorites and "לא עבד" refine the choice; without them the builder still works.
   useEffect(() => {
@@ -66,6 +74,16 @@ export function MenuBuilder({
       (m) => live && setMarked(m),
       () => {},
     );
+    return () => {
+      live = false;
+    };
+  }, [bookId]);
+
+  // The kitchen's ovens and burners; the default one until they load.
+  useEffect(() => {
+    if (isDemo) return;
+    let live = true;
+    getKitchen(bookId).then((k) => live && setKitchen(k));
     return () => {
       live = false;
     };
@@ -87,16 +105,38 @@ export function MenuBuilder({
   const menu = useMemo(
     () => buildMenu({ ...input, locked, skip }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `input` is rebuilt every render
-    [library, base, kind, maxOven, locked, skip, marked],
+    [library, base, kind, maxOven, kitchen, locked, skip, marked],
   );
   const missing = missingSlots(base, kind);
   const unfilled = missing.length - menu.length;
+  const warnings = kitchenWarnings([...base, ...menu.map((p) => p.recipe)], kitchen);
   const saved = itemsSaved([...base, ...menu.map((p) => p.recipe)]);
 
   const reset = () => {
     setLocked([]);
     setSkip([]);
+    setWhy({ status: "idle" });
   };
+
+  // Claude's short explanation of why this menu works: only the dishes and
+  // the reasons the rules gave, so it has nothing to make up.
+  async function askWhy() {
+    setWhy({ status: "busy" });
+    try {
+      const text = await explainMenu(
+        bookId,
+        menu.map((p) => ({
+          title: p.recipe.title,
+          slot: t.slots[p.slot],
+          reasons: p.reasons.map(reasonText),
+        })),
+        base.map((r) => r.title),
+      );
+      setWhy({ status: "done", text });
+    } catch {
+      setWhy({ status: "failed" });
+    }
+  }
 
   function swap(id: string) {
     // Everything else stays; this dish is out, and the next best takes its slot.
@@ -220,6 +260,25 @@ export function MenuBuilder({
         <p className="text-sm text-muted">{t.noneFit(t.slots[missing[missing.length - 1]])}</p>
       )}
       {menu.length > 0 && saved > 0 && <p className="text-sm font-medium">{t.saves(saved)}</p>}
+      <KitchenWarnings warnings={warnings} />
+      {menu.length > 0 && !isDemo && (
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            disabled={why.status === "busy"}
+            onClick={askWhy}
+            className={`${pill} w-fit bg-white text-accent disabled:opacity-60`}
+          >
+            {why.status === "busy" ? t.whyBusy : t.why}
+          </button>
+          {why.status === "done" && <p className="text-sm leading-relaxed">{why.text}</p>}
+          {why.status === "failed" && (
+            <p role="alert" className="text-sm text-red-700">
+              {t.whyFailed}
+            </p>
+          )}
+        </div>
+      )}
 
       {menu.length > 0 && (
         <div className="flex flex-wrap gap-2">

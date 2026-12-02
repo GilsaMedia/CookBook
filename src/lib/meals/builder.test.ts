@@ -23,6 +23,9 @@ const dish = (
     tags: [],
     dishRole,
     usesOven: false,
+    ovenTemp: null,
+    usesStovetop: false,
+    activeMinutes: null,
     makeAhead: false,
     diets: [],
     createdAt: null,
@@ -123,6 +126,31 @@ describe("buildMenu", () => {
       didnt: new Set([book[3].id]),
     });
     expect(noSoup.find((p) => p.slot === "first")!.recipe.title).toBe("מרק עדשים");
+  });
+});
+
+describe("with a kitchen", () => {
+  const hot = dish("צלי חם", "main", { usesOven: true, ovenTemp: 220 });
+  const cool = dish("עוגת אפייה", "dessert", { usesOven: true, ovenTemp: 140 });
+  const fruit = dish("סלט פירות", "dessert");
+  const run = (ovens: number, recipes = [cool, fruit]) =>
+    buildMenu({
+      recipes,
+      base: [hot],
+      kind: "holiday",
+      maxOven: 5,
+      kitchen: { ovens, burners: 4 },
+    })
+      .filter((p) => p.slot === "dessert")
+      .map((p) => p.recipe.title);
+
+  it("won't suggest a second oven temperature for one oven", () => {
+    expect(run(1)).toEqual(["סלט פירות"]);
+    expect(run(1, [cool])).toEqual([]);
+  });
+
+  it("does with two ovens", () => {
+    expect(run(2, [cool])).toEqual(["עוגת אפייה"]);
   });
 });
 

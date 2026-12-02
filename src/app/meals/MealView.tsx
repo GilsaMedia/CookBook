@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { getKitchen } from "@/lib/data/kitchen";
+import { DEFAULT_KITCHEN, kitchenWarnings, type Kitchen } from "@/lib/meals/kitchen";
+import { KitchenWarnings } from "@/components/meals/KitchenWarnings";
 import { DishVersion } from "@/components/meals/DishVersion";
 import { MenuBuilder } from "@/components/meals/MenuBuilder";
 import { useRouter } from "next/navigation";
@@ -67,6 +70,7 @@ export function MealView({ id }: { id: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const [library, setLibrary] = useState<RecipeCard[]>([]);
   const [building, setBuilding] = useState(false);
+  const [kitchen, setKitchen] = useState<Kitchen>(DEFAULT_KITCHEN);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = () => getMeal(id).then(setMeal, () => setMeal(null));
@@ -88,6 +92,7 @@ export function MealView({ id }: { id: string }) {
   useEffect(() => {
     if (!bookId) return;
     bookPeople(bookId).then(setPeople, () => {});
+    getKitchen(bookId).then(setKitchen);
   }, [bookId]);
   // Not while a removed dish can still come back ("בטל"): rebuilding would
   // drop its items, and their checks and "at home" marks with them.
@@ -358,6 +363,12 @@ export function MealView({ id }: { id: string }) {
           {he.meals.addDish}
         </Link>
       )}
+      <KitchenWarnings
+        warnings={kitchenWarnings(
+          m.items.flatMap((i) => library.filter((r) => r.id === i.recipeId)),
+          kitchen,
+        )}
+      />
       {canPlan && (
         <Suggestions
           meal={m}

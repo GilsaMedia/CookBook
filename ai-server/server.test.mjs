@@ -37,6 +37,13 @@ describe("parseJob", () => {
   });
 });
 
+describe("explain_menu", () => {
+  it("is a known task with a small size limit", () => {
+    expect(parseJob({ task: "explain_menu", input: "{}" }).error).toBeUndefined();
+    expect(parseJob({ task: "explain_menu", input: "x".repeat(4_001) }).error).toBe("too_long");
+  });
+});
+
 describe("photo jobs", () => {
   const jpeg = (n) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(n)]);
   const folder = () => mkdtempSync(path.join(tmpdir(), "photo-test-"));

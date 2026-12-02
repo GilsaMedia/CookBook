@@ -175,21 +175,27 @@ export type Database = {
       };
       books: {
         Row: {
+          burners: number;
           created_at: string;
           id: string;
           name: string;
+          ovens: number;
           pantry: string[];
         };
         Insert: {
+          burners?: number;
           created_at?: string;
           id?: string;
           name: string;
+          ovens?: number;
           pantry?: string[];
         };
         Update: {
+          burners?: number;
           created_at?: string;
           id?: string;
           name?: string;
+          ovens?: number;
           pantry?: string[];
         };
         Relationships: [];

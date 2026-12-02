@@ -2,6 +2,7 @@ import { DEFAULT_PANTRY } from "@/lib/shopping";
 import { normalizeHebrew } from "@/lib/search/hebrew";
 import type { RecipeCard } from "@/lib/recipes/types";
 import { courseOf, type Course } from "./courses";
+import { fitsKitchen, type Kitchen } from "./kitchen";
 
 /**
  * The rule-based menu builder (PRD §13.1). Given the dishes already in a
@@ -72,6 +73,8 @@ export type BuildInput = {
   kind: MealKind;
   /** At most this many dishes that need the oven, the meal's own included. */
   maxOven: number;
+  /** The kitchen's ovens and burners: a dish that wouldn't fit is not suggested. */
+  kitchen?: Kitchen;
   /** Suggested dishes to keep exactly as they are. */
   locked?: string[];
   /** Dishes to leave out (swapped away). */
@@ -116,6 +119,7 @@ export function buildMenu(input: BuildInput): MenuPick[] {
     !skip.has(r.id) &&
     !picks.some((p) => p.recipe.id === r.id) &&
     (!r.usesOven || ovenCount() < maxOven) &&
+    (!input.kitchen || fitsKitchen(chosen(), r, input.kitchen)) &&
     (!isHeavy(r) || heavyCount() === 0);
 
   // Locked dishes first: they hold their place whatever else changes.
