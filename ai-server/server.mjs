@@ -14,7 +14,7 @@
  */
 import { spawn } from "node:child_process";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import { TASKS } from "./tasks.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const MAX_BODY_BYTES = 1024 * 1024; // a piece of a long document fits
+const MAX_BODY_BYTES = 2.5 * 1024 * 1024; // a long document piece, or a photo (base64)
 const MAX_JOBS = 2;
 const TIMEOUT_MS = 130_000;
 // A video job does download + speech-to-text + frames first, then Claude;
@@ -75,6 +75,25 @@ function failure(text) {
   return "ai_failed";
 }
 
+/** The most a saved photo may weigh. */
+export const MAX_PHOTO_BYTES = 1_600_000;
+
+/**
+ * Saves a photo job's image (base64) as photo.jpg in the job's folder.
+ * Only a real JPEG within the size limit is written; anything else is
+ * refused before Claude sees it.
+ */
+export function writePhoto(base64, folder) {
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) throw new Error("bad_request");
+  const bytes = Buffer.from(base64, "base64");
+  const jpeg = bytes.length > 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (!jpeg) throw new Error("wrong_type");
+  if (bytes.length > MAX_PHOTO_BYTES) throw new Error("too_large");
+  const file = path.join(folder, "photo.jpg");
+  writeFileSync(file, bytes);
+  return file;
+}
+
 /** Runs video.py: downloads the video and writes contact sheets into `folder`. */
 function prepareVideo(url, folder) {
   const python = path.join(HERE, ".venv/bin/python");
@@ -116,6 +135,10 @@ function prepareVideo(url, folder) {
 async function runTask(task, input) {
   const folder = mkdtempSync(path.join(tmpdir(), "cookbook-ai-"));
   try {
+    if (task.photo) {
+      writePhoto(input, folder);
+      return { result: await runClaude(task, task.prompt(), folder, TIMEOUT_MS) };
+    }
     if (!task.video) {
       return { result: await runClaude(task, task.prompt(input), folder, TIMEOUT_MS) };
     }

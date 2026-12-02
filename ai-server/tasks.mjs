@@ -107,6 +107,13 @@ This recipe comes from a short cooking video. You get its caption, an automatic 
 - Method: take the steps from what's said and what the frames show, in order. Steps seen in the frames count as given; write them as clear instructions.
 - Servings and times: only when said, written or clearly implied.`;
 
+const STRUCTURE_PHOTO_SYSTEM = `${STRUCTURE_RECIPE_SYSTEM}
+
+This recipe comes from a photo: a printed page, a screenshot, or handwriting (often Hebrew, sometimes a family card). The image is the file photo.jpg in the current folder: read it with the Read tool before answering.
+- Transcribe what is written, then structure it. Never fill in a word, quantity or step you can't read: leave a quantity null and lower the confidence for that part instead.
+- Handwriting and stains: when a line is unclear, keep your best reading and set the matching confidence below 0.7.
+- If the photo shows a finished dish and no written recipe, set is_recipe to false.`;
+
 /** Where each recipe is in a numbered document (split_document). */
 export const SPLIT_SCHEMA = {
   type: "object",
@@ -203,6 +210,17 @@ export const TASKS = {
     schema: PAGES_SCHEMA,
     tools: ["WebSearch"],
     prompt: (input) => `Recipe:\n<<<\n${input}\n>>>`,
+  },
+  // A photo of a printed or handwritten recipe: the server saves the image
+  // (a JPEG, checked) in the job's private folder and Claude reads it.
+  structure_photo: {
+    maxChars: 2_000_000, // base64 of a JPEG up to about 1.5 MB
+    model: () => process.env.AI_MODEL_EXTRACT || "sonnet",
+    system: STRUCTURE_PHOTO_SYSTEM,
+    schema: RECIPE_SCHEMA,
+    photo: true,
+    tools: ["Read"],
+    prompt: () => "Read photo.jpg and return the recipe it shows.",
   },
   // A TikTok / YouTube / Instagram link. The server downloads the video
   // (video.py): transcript + contact sheets, then Claude reads both.

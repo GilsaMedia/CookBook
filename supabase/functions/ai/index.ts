@@ -10,7 +10,7 @@
 // Secrets (`npx supabase secrets set`): AI_SERVER_URL, AI_SERVER_SECRET.
 // Optional: AI_ALLOWED_ORIGINS (comma-separated).
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { callAiServer, importLink, importText } from "../_shared/ai-import.ts";
+import { callAiServer, importLink, importPhoto, importText } from "../_shared/ai-import.ts";
 import { checkUrl } from "../_shared/safe-fetch.ts";
 
 // Link problems are the user's to fix (422), not the AI's.
@@ -35,7 +35,10 @@ const TASKS: Record<string, { maxChars: number }> = {
   structure_recipe: { maxChars: 20_000 }, // pasted text
   import_url: { maxChars: 2_048 }, // a recipe page's address
   split_document: { maxChars: 150_000 }, // a numbered piece of a cookbook document
+  structure_photo: { maxChars: 2_000_000 }, // a photo, as base64 of a JPEG
 };
+
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -83,6 +86,12 @@ Deno.serve(async (req) => {
     return reply(400, { error: "bad_request" });
   }
   if (body.input.length > task.maxChars) return reply(413, { error: "too_long" });
+  // A photo must be a JPEG in base64 (the app re-encodes it): checked before it costs a call.
+  if (body.task === "structure_photo") {
+    const input = body.input.trim();
+    if (!BASE64.test(input) || !input.startsWith("/9j/"))
+      return reply(422, { error: "wrong_type" });
+  }
   // A bad link shouldn't use up one of the day's AI calls.
   if (body.task === "import_url") {
     const problem = checkUrl(body.input.trim());
@@ -106,7 +115,11 @@ Deno.serve(async (req) => {
   }
 
   const out =
-    body.task === "import_url" ? await importLink(body.input.trim()) : await importText(body.input);
+    body.task === "import_url"
+      ? await importLink(body.input.trim())
+      : body.task === "structure_photo"
+        ? await importPhoto(body.input.trim())
+        : await importText(body.input);
   if (out.ok) return reply(200, { result: out.result, source: out.source });
   const status =
     out.error === "ai_unavailable"

@@ -49,6 +49,11 @@ export async function importText(text: string): Promise<Outcome> {
   return outcome(await callAiServer("structure_recipe", text), null);
 }
 
+/** A photo of a recipe (a base64 JPEG) → structured recipe, read by the AI server. */
+export async function importPhoto(base64: string): Promise<Outcome> {
+  return outcome(await callAiServer("structure_photo", base64), null);
+}
+
 /**
  * A link → structured recipe. Videos (TikTok, YouTube, Instagram) are
  * watched by the AI server; if one can't be downloaded, its page's caption

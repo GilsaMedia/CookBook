@@ -160,3 +160,36 @@ test("server refusals are explained in Hebrew", async ({ page }) => {
     page.getByRole("alert").filter({ hasText: "הייבוא בעזרת AI עוד לא הופעל לספר הזה." }),
   ).toBeVisible();
 });
+
+test("a photo of a recipe is sent as a small JPEG and reviewed like any import", async ({
+  page,
+}) => {
+  await signInWithSampleBook(page);
+  const sent: { task?: string; input?: string }[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/functions/v1/ai") && r.method() === "POST") sent.push(r.postDataJSON());
+  });
+  await answerAi(page, 200, {
+    result: recipe({ title: "עוגת תפוחים של סבתא", dish_role: "dessert" }),
+    source: null,
+  });
+
+  await page.goto("/add");
+  await page.getByRole("button", { name: "מתמונה" }).click();
+  // A tiny PNG: the app turns whatever the phone gives into a JPEG.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  await page
+    .getByLabel(/תמונה של המתכון/)
+    .setInputFiles({ name: "card.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByText("נבחרה: card.png")).toBeVisible();
+  await page.getByRole("button", { name: "ייבוא" }).click();
+
+  await expect(page.getByRole("heading", { name: "בדיקה לפני שמירה" })).toBeVisible();
+  await expect(page.getByLabel("שם המתכון")).toHaveValue("עוגת תפוחים של סבתא");
+  expect(sent).toHaveLength(1);
+  expect(sent[0].task).toBe("structure_photo");
+  expect(sent[0].input!.startsWith("/9j/")).toBe(true);
+});

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { authorized, createAiServer, parseJob } from "./server.mjs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { authorized, createAiServer, MAX_PHOTO_BYTES, parseJob, writePhoto } from "./server.mjs";
 
 const SECRET = "s".repeat(40);
 
@@ -31,6 +34,41 @@ describe("parseJob", () => {
     expect(parseJob({ task: "structure_recipe", input: "x".repeat(20_001) }).error).toBe(
       "too_long",
     );
+  });
+});
+
+describe("photo jobs", () => {
+  const jpeg = (n) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(n)]);
+  const folder = () => mkdtempSync(path.join(tmpdir(), "photo-test-"));
+
+  it("is a known task with a base64 size limit", () => {
+    expect(parseJob({ task: "structure_photo", input: "AAAA" }).error).toBeUndefined();
+    expect(parseJob({ task: "structure_photo", input: "A".repeat(2_000_001) }).error).toBe(
+      "too_long",
+    );
+  });
+
+  it("saves a real JPEG as photo.jpg", () => {
+    const dir = folder();
+    try {
+      const file = writePhoto(jpeg(100).toString("base64"), dir);
+      expect(path.basename(file)).toBe("photo.jpg");
+      expect(readFileSync(file).length).toBe(104);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses anything that isn't a JPEG, isn't base64, or is too big", () => {
+    const dir = folder();
+    try {
+      const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]).toString("base64");
+      expect(() => writePhoto(png, dir)).toThrow("wrong_type");
+      expect(() => writePhoto("not base64!", dir)).toThrow("bad_request");
+      expect(() => writePhoto(jpeg(MAX_PHOTO_BYTES).toString("base64"), dir)).toThrow("too_large");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
