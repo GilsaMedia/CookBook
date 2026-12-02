@@ -191,8 +191,13 @@ test("heart a recipe, note that it worked, and find it under מועדפים", as
 
   // Cook it through to the last step and count it.
   await page.getByRole("link", { name: "מצב בישול" }).click();
-  const next = page.getByRole("button", { name: "השלב הבא" });
-  while (await next.isVisible()) await next.click();
+  const header = page.getByRole("heading", { level: 1 });
+  await expect(header).toHaveText(/^שלב 1 מתוך \d+/);
+  const total = Number((await header.innerText()).match(/מתוך (\d+)/)![1]);
+  for (let step = 2; step <= total; step++) {
+    await page.getByRole("button", { name: "השלב הבא" }).click();
+    await expect(header).toHaveText(new RegExp(`^שלב ${step} מתוך`));
+  }
   await page.getByRole("button", { name: "בישלתי ✓" }).click();
   await expect(page).toHaveURL(/\/recipe\?id=/);
   await expect(page.getByText("בושל פעם אחת")).toBeVisible();
