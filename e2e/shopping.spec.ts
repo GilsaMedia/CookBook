@@ -79,6 +79,6 @@ test("a dish that uses my version is shopped from the version", async ({ page })
 
   await page.getByRole("link", { name: "יצירת רשימת קניות" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^רשימת קניות · /);
-  await expect(page.getByText("בצל", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/עדשים כתומות/)).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: /^בצל/ })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /^עדשים כתומות/ })).toHaveCount(0);
 });
