@@ -1,0 +1,201 @@
+import { supabase } from "@/lib/supabase/client";
+import { IMAGE_LINK_SECONDS, buildBackup, type Backup, type BackupRows } from "@/lib/export";
+import { importSourceImage, type CurrentBook } from "./book";
+
+const PAGE = 1000;
+const IMAGE_BUCKET = "recipe-images";
+
+/** Every row a query returns, a page at a time (the API returns at most 1,000). */
+async function all<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await page(from, from + PAGE - 1);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if (!data || data.length < PAGE) return out;
+  }
+}
+
+/**
+ * The whole book as an export: every recipe the user can see in it (an
+ * owner sees them all), with photo links signed for 7 days.
+ */
+export async function exportBook(book: { id: string; name: string }): Promise<Backup> {
+  const db = supabase();
+  const [categories, recipes, ingredients, steps, images] = await Promise.all([
+    all((a, b) =>
+      db
+        .from("categories")
+        .select("id, name, position")
+        .eq("book_id", book.id)
+        .order("id")
+        .range(a, b),
+    ),
+    all((a, b) =>
+      db
+        .from("recipes")
+        .select(
+          "id, title, category_id, status, source_name, source_url, servings, prep_time, cook_time, active_minutes, dish_role, cuisine, uses_oven, oven_temp, uses_stovetop, make_ahead, tags, created_at",
+        )
+        .eq("book_id", book.id)
+        .order("id")
+        .range(a, b),
+    ),
+    all((a, b) =>
+      db
+        .from("ingredients")
+        .select(
+          "recipe_id, position, display_text, quantity, unit, canonical_name, section, optional",
+        )
+        .eq("book_id", book.id)
+        .order("id")
+        .range(a, b),
+    ),
+    all((a, b) =>
+      db
+        .from("steps")
+        .select("recipe_id, position, text")
+        .eq("book_id", book.id)
+        .order("id")
+        .range(a, b),
+    ),
+    all((a, b) =>
+      db
+        .from("recipe_images")
+        .select("recipe_id, position, storage_path, credit_name, credit_url")
+        .eq("book_id", book.id)
+        .order("id")
+        .range(a, b),
+    ),
+  ]);
+
+  const signed = new Map<string, string>();
+  const paths = images.map((i) => i.storage_path);
+  for (let i = 0; i < paths.length; i += 100) {
+    const { data } = await db.storage
+      .from(IMAGE_BUCKET)
+      .createSignedUrls(paths.slice(i, i + 100), IMAGE_LINK_SECONDS);
+    for (const s of data ?? []) if (s.path && s.signedUrl) signed.set(s.path, s.signedUrl);
+  }
+
+  const rows: BackupRows = {
+    bookName: book.name,
+    categories,
+    recipes,
+    ingredients,
+    steps,
+    images: images.map(({ storage_path, ...i }) => ({
+      ...i,
+      url: signed.get(storage_path) ?? null,
+    })),
+  };
+  return buildBackup(rows);
+}
+
+/**
+ * Adds an export's recipes to a book (the owner's): its categories by name,
+ * then recipes with their ingredients and steps, 50 at a time, then the
+ * photos, best effort (their links work for 7 days). Recipes already in the
+ * book are not compared: restoring twice adds them twice.
+ */
+export async function restoreBackup(
+  book: CurrentBook,
+  backup: Backup,
+  onProgress: (done: number, total: number) => void,
+): Promise<{ recipes: number; photos: number }> {
+  const db = supabase();
+
+  const categoryId = new Map(book.categories.map((c) => [c.name, c.id]));
+  const missing = [
+    ...new Set([
+      ...backup.book.categories,
+      ...backup.recipes.map((r) => r.category).filter((c): c is string => !!c),
+    ]),
+  ].filter((name) => !categoryId.has(name));
+  if (missing.length) {
+    const start = book.categories.length + 1;
+    const { data, error } = await db
+      .from("categories")
+      .insert(missing.map((name, i) => ({ book_id: book.id, name, position: start + i })))
+      .select("id, name");
+    if (error) throw error;
+    for (const c of data) categoryId.set(c.name, c.id);
+  }
+
+  const toSave = backup.recipes.map((r) => ({ ...r, newId: crypto.randomUUID() }));
+  const total = toSave.length;
+  for (let i = 0; i < total; i += 50) {
+    const chunk = toSave.slice(i, i + 50);
+    const { error } = await db.from("recipes").insert(
+      chunk.map((r) => ({
+        id: r.newId,
+        book_id: book.id,
+        category_id: r.category ? (categoryId.get(r.category) ?? null) : null,
+        title: r.title,
+        status: r.status,
+        source_name: r.source_name,
+        source_url: r.source_url,
+        servings: r.servings,
+        prep_time: r.prep_time,
+        cook_time: r.cook_time,
+        active_minutes: r.active_minutes,
+        dish_role: r.dish_role,
+        cuisine: r.cuisine,
+        uses_oven: r.uses_oven,
+        oven_temp: r.oven_temp,
+        uses_stovetop: r.uses_stovetop,
+        make_ahead: r.make_ahead,
+        tags: r.tags,
+        created_at: r.created_at,
+      })),
+    );
+    if (error) throw error;
+    const ingredients = chunk.flatMap(({ newId, ingredients }) =>
+      ingredients.map((ing, position) => ({
+        ...ing,
+        recipe_id: newId,
+        book_id: book.id,
+        position,
+      })),
+    );
+    const steps = chunk.flatMap(({ newId, steps }) =>
+      steps.map((text, position) => ({ recipe_id: newId, book_id: book.id, position, text })),
+    );
+    const [ing, st] = await Promise.all([
+      ingredients.length ? db.from("ingredients").insert(ingredients) : { error: null },
+      steps.length ? db.from("steps").insert(steps) : { error: null },
+    ]);
+    if (ing.error || st.error) {
+      // No half-restored recipes: this chunk goes, the ones before stay.
+      await db
+        .from("recipes")
+        .delete()
+        .in(
+          "id",
+          chunk.map((c) => c.newId),
+        );
+      throw ing.error ?? st.error;
+    }
+    onProgress(Math.min(i + 50, total), total);
+  }
+
+  const photos = toSave.flatMap(({ newId, images }) =>
+    images.map(
+      (img) => () =>
+        importSourceImage(
+          book.id,
+          newId,
+          img.url,
+          img.credit_name && img.credit_url ? { name: img.credit_name, url: img.credit_url } : null,
+        ),
+    ),
+  );
+  let restored = 0;
+  for (let i = 0; i < photos.length; i += 4) {
+    const results = await Promise.all(photos.slice(i, i + 4).map((p) => p()));
+    restored += results.filter(Boolean).length;
+  }
+  return { recipes: total, photos: restored };
+}

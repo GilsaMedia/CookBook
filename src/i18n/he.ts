@@ -308,6 +308,52 @@ export const he = {
       default: "משהו השתבש. נסו שוב.",
     } as Record<string, string>,
   },
+  bookSettings: {
+    title: "הגדרות הספר",
+    entry: "הגדרות הספר",
+    ownerOnly: "רק בעלי הספר יכולים לפתוח את ההגדרות שלו.",
+    whoTitle: "מי רואה את הספר",
+    you: "את/ה",
+    roles: { owner: "בעלים", contributor: "מוסיף/ה מתכונים", viewer: "צופה" } as Record<
+      string,
+      string
+    >,
+    joined: (date: string) => `בספר מ־${date}`,
+    nobody: "רק את/ה. אפשר להזמין אנשים מדף השיתוף.",
+    invite: "הזמנת אנשים לספר",
+    remove: "הוצאה מהספר",
+    removeConfirm: "להוציא? לחיצה נוספת",
+    removed: (name: string) => `${name} כבר לא רואה את הספר.`,
+    exportTitle: "ייצוא מלא",
+    exportHint:
+      "כל המתכונים, עם המצרכים, השלבים והתמונות. את קובץ הגיבוי אפשר לשחזר לכל ספר; קישורי התמונות שבו עובדים 7 ימים.",
+    exportJson: "הורדת קובץ גיבוי",
+    exportPrint: "ספר להדפסה",
+    exporting: "מכינים…",
+    exported: (n: number) => (n === 1 ? "יוצא מתכון אחד." : `יוצאו ${n} מתכונים.`),
+    exportFailed: "הייצוא לא הצליח. נסו שוב.",
+    restoreTitle: "שחזור מגיבוי",
+    restoreHint: "בוחרים קובץ גיבוי, והמתכונים שבו נוספים לספר הזה.",
+    restoreFile: "קובץ הגיבוי",
+    notBackup: "הקובץ הזה לא נראה כמו גיבוי של ספר מתכונים.",
+    restoreAsk: (n: number, book: string) =>
+      n === 1 ? `מתכון אחד יתווסף לספר ״${book}״.` : `${n} מתכונים יתווספו לספר ״${book}״.`,
+    restore: "שחזור",
+    restoring: (done: number, total: number) => `משחזרים… ${done}/${total}`,
+    restored: (n: number, photos: number) =>
+      `${n === 1 ? "נוסף מתכון אחד" : `נוספו ${n} מתכונים`}${photos ? `, עם ${photos} תמונות` : ""}.`,
+    restoreFailed: "השחזור נעצר באמצע. המתכונים שכבר נוספו נשארו בספר.",
+    print: {
+      contents: "תוכן העניינים",
+      ingredients: "מצרכים",
+      steps: "אופן ההכנה",
+      optional: "רשות",
+      source: "מקור:",
+      uncategorized: "בלי קטגוריה",
+      backToContents: "חזרה לתוכן העניינים",
+      exportedOn: (date: string) => `נכון ל־${date}`,
+    },
+  },
   access: {
     pendingTitle: "הבקשה שלך מחכה לאישור",
     pendingText:
@@ -377,6 +423,7 @@ export const he = {
     workingVideo: (site: string) =>
       `Claude צופה בסרטון מ־${site}: מתמלל את מה שנאמר ומסתכל על מה שמוצג. זה לוקח בערך דקה.`,
     demo: "בגרסת ההדגמה אין ייבוא. צריך להיכנס לספר אמיתי.",
+    viewerOnly: "בספר הזה אפשר לצפות במתכונים, לא להוסיף.",
     noBook: "לא מצאנו ספר מתכונים לחשבון הזה.",
     errors: {
       signed_out: "צריך להיכנס מחדש.",
