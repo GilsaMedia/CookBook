@@ -95,3 +95,43 @@ test("six dishes → a Friday meal → swap one → undo a removal", async ({ pa
   await expect(page.getByRole("link", { name: /שישי אצל סבתא \d/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "נוספו לאחרונה ✨" })).toBeVisible();
 });
+
+test("the menu builder completes a meal, with reasons, and lock and swap", async ({ page }) => {
+  test.setTimeout(90_000);
+  const email = await signIn(page);
+  execFileSync("node", ["scripts/seed-sample-book.mjs", email], { stdio: "inherit" });
+  await page.goto("/");
+
+  // One dish on the tray, then open the meal and the builder.
+  await page
+    .getByRole("button", { name: /^הוספה לארוחה: / })
+    .first()
+    .click();
+  await page.getByRole("link", { name: /^מגש: / }).click();
+  const dishes = page.getByRole("list", { name: "המנות בארוחה" }).getByRole("listitem");
+  await expect(dishes).toHaveCount(1);
+
+  await page.getByRole("button", { name: "בניית תפריט" }).click();
+  const builder = page.getByRole("region", { name: "בונה התפריט" });
+  await expect(builder).toBeVisible();
+  // Every suggestion says why it fits.
+  const picks = builder.getByRole("listitem").filter({ hasText: /משלים:/ });
+  await expect(picks.first()).toBeVisible();
+  const before = await picks.count();
+  expect(before).toBeGreaterThan(0);
+
+  // Lock the first, swap the second: the locked one stays.
+  const lockedTitle = (await picks.first().getByRole("link").innerText()).trim();
+  await builder.getByRole("button", { name: `נעילת ${lockedTitle}` }).click();
+  if (before > 1) {
+    const second = (await picks.nth(1).getByRole("link").innerText()).trim();
+    await builder.getByRole("button", { name: `החלפת ${second}` }).click();
+    await expect(builder.getByRole("link", { name: lockedTitle })).toBeVisible();
+    await expect(builder.getByRole("link", { name: second })).toHaveCount(0);
+  }
+
+  // Add everything: the meal grows by what was suggested.
+  const count = await picks.count();
+  await builder.getByRole("button", { name: "הוספת הכול לארוחה" }).click();
+  await expect(dishes).toHaveCount(1 + count);
+});

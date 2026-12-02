@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { MenuBuilder } from "@/components/meals/MenuBuilder";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTray } from "@/components/meals/TrayProvider";
@@ -63,6 +64,7 @@ export function MealView({ id }: { id: string }) {
   const [shopping, setShopping] = useState<MealList | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [library, setLibrary] = useState<RecipeCard[]>([]);
+  const [building, setBuilding] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = () => getMeal(id).then(setMeal, () => setMeal(null));
@@ -354,6 +356,31 @@ export function MealView({ id }: { id: string }) {
                 ? addToTray(recipe.id)
                 : addItem(m, recipe.id, await recipeServings(recipe.id)),
             )
+          }
+        />
+      )}
+
+      {canPlan && (
+        <button
+          type="button"
+          aria-expanded={building}
+          onClick={() => setBuilding((v) => !v)}
+          className={`${pill} self-start`}
+        >
+          {building ? he.menuBuilder.close : he.menuBuilder.open}
+        </button>
+      )}
+      {canPlan && building && (
+        <MenuBuilder
+          bookId={m.bookId}
+          inMeal={m.items.map((i) => i.recipeId)}
+          library={library}
+          onAddAll={(recipes) =>
+            act(async () => {
+              for (const r of recipes)
+                if (isTray) await addToTray(r.id);
+                else await addItem(m, r.id, await recipeServings(r.id));
+            })
           }
         />
       )}

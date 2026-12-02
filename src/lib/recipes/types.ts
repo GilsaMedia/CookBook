@@ -28,6 +28,9 @@ export type RecipeCard = {
   /** Labels such as "שותף מגיל" (a recipe someone shared). */
   tags: string[];
   dishRole: DishRole | null;
+  /** Needs the oven, and can be made a day ahead (menu builder, PRD §13.5). */
+  usesOven: boolean;
+  makeAhead: boolean;
   /** When it was added to the book (ISO), for "נוספו לאחרונה". */
   createdAt: string | null;
 };

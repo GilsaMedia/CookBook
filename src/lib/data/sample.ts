@@ -84,6 +84,8 @@ export function sampleRows() {
       servings: r.servings,
       cuisine: r.cuisine,
       dish_role: r.dish_role,
+      uses_oven: r.uses_oven,
+      make_ahead: r.make_ahead,
     });
     r.ingredients.forEach((ing, position) =>
       ingredients.push({
