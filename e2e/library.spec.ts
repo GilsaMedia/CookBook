@@ -245,7 +245,7 @@ test("the diet filters keep only recipes whose ingredients fit", async ({ page }
   const cards = page.getByRole("list", { name: "מתכונים" }).getByRole("listitem");
   await expect(cards).toHaveCount(8);
 
-  await page.getByRole("button", { name: "טבעוני" }).click();
+  await page.getByRole("button", { name: "טבעוני", exact: true }).click();
   await expect(page.getByText(/לפי המצרכים בלבד/)).toBeVisible();
   const vegan = await cards.count();
   expect(vegan).toBeGreaterThan(0);
@@ -255,6 +255,6 @@ test("the diet filters keep only recipes whose ingredients fit", async ({ page }
   ).toBeVisible();
 
   // Turning it off brings everything back.
-  await page.getByRole("button", { name: "טבעוני" }).click();
+  await page.getByRole("button", { name: "טבעוני", exact: true }).click();
   await expect(cards).toHaveCount(8);
 });
