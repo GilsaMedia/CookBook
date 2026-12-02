@@ -96,7 +96,7 @@ async function firstImages(db: Db, bookId: string, recipeIds?: string[]) {
 }
 
 const RECIPE_COLUMNS =
-  "id, title, category_id, prep_time, cook_time, search_text, source_name, source_url, servings, cuisine, dish_role, uses_oven, oven_temp, uses_stovetop, active_minutes, make_ahead, tags, created_at";
+  "id, title, category_id, prep_time, cook_time, search_text, source_name, source_url, servings, cuisine, dish_role, uses_oven, oven_temp, uses_stovetop, active_minutes, make_ahead, source_ok, source_checked_at, tags, created_at";
 
 /** The signed-in user's library. Viewers only get approved recipes (RLS). */
 export async function supabaseLibrary(): Promise<Library> {

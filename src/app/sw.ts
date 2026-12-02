@@ -28,6 +28,10 @@ const neverCache = {
 
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
+  // /recipe?id=…, /cook?id=… and /meals?id=… are one page each: with no
+  // signal the page from the precache serves any id, and the app fills it
+  // from the copy kept on the device.
+  precacheOptions: { ignoreURLParametersMatching: [/.*/] },
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,

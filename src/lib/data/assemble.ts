@@ -30,6 +30,8 @@ export type RecipeRow = {
   uses_stovetop?: boolean;
   active_minutes?: number | null;
   make_ahead?: boolean;
+  source_ok?: boolean | null;
+  source_checked_at?: string | null;
   tags?: string[];
   created_at?: string;
 };
@@ -162,6 +164,8 @@ export function assembleRecipe(input: {
     imageCredit: input.imageCredit ?? null,
     sourceName: recipe.source_name,
     sourceUrl: recipe.source_url,
+    sourceOk: recipe.source_ok ?? null,
+    sourceCheckedAt: recipe.source_checked_at ?? null,
     servings: recipe.servings,
     cuisine: recipe.cuisine,
     dishRole: recipe.dish_role,

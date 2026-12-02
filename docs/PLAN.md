@@ -528,6 +528,18 @@ Deploy: the ai-server files go to ~/apps/cookbook-ai and the service restarts; `
 Deploy: db push, `functions deploy ai`, copy ai-server/ and restart.
 ```
 
+### Prompt 17 — No signal in the kitchen (Phase 3)
+
+```text
+## Target State
+- Offline book: the library and every recipe opened (or all of them, with "שמירה לשימוש בלי אינטרנט") are kept in IndexedDB on the device, per signed-in user; with no connection they open from that copy under a banner that says when it was saved. Signing out clears it; photos aren't kept. The service worker precache ignores URL parameters, so /recipe?id=… opens offline.
+- Source link health: an owner-only `check-links` Edge Function (acting as the owner, public addresses only) checks 15 recipes' source pages at a time; the recipe page says when a link no longer opens. Migration 20261203110000.
+
+## Progress
+✅ src/lib/offline.ts(+test), data/offline-cache.ts, data/index.ts, OfflineButton.tsx, sw.ts, supabase/functions/check-links, data/links.ts, LinkCheckSection.tsx, migration 20261203110000_source_links.sql, supabase/tests/source-links.test.ts, e2e/offline.spec.ts
+Deploy: db push, `functions deploy --use-api` (check-links is new).
+```
+
 ### Phase 2 prompts (outline — run in this order)
 
 Write each in the same shape as the prompts above when you reach it. The scope for each:

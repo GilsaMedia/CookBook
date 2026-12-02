@@ -48,6 +48,21 @@ export function RecipeView({
 
   return (
     <article className="flex flex-col gap-5">
+      {base.offlineSavedAt && (
+        <p
+          role="status"
+          className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200 print:hidden"
+        >
+          {he.offline.banner(
+            new Date(base.offlineSavedAt).toLocaleString("he-IL", {
+              day: "numeric",
+              month: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+          )}
+        </p>
+      )}
       <Link
         href="/"
         className="press -my-2 flex h-11 w-fit items-center gap-1 text-sm font-medium text-muted print:hidden"
@@ -120,6 +135,17 @@ export function RecipeView({
               <span aria-hidden="true"> ↗</span>
               <span className="sr-only"> {he.recipe.opensInNewTab}</span>
             </a>
+          </p>
+        )}
+        {recipe.sourceUrl && recipe.sourceOk === false && recipe.sourceCheckedAt && (
+          <p role="note" className="text-sm font-medium text-amber-800">
+            {he.links.brokenNote(
+              new Date(recipe.sourceCheckedAt).toLocaleDateString("he-IL", {
+                day: "numeric",
+                month: "numeric",
+                year: "numeric",
+              }),
+            )}
           </p>
         )}
         {!recipe.sourceUrl && recipe.sourceName && (

@@ -1,0 +1,67 @@
+import { expect, test } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { signIn } from "./helpers";
+
+test("the book kept on the device opens with no connection", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const email = await signIn(page);
+  execFileSync("node", ["scripts/seed-sample-book.mjs", email], { stdio: "inherit" });
+  await page.goto("/");
+  await expect(page.getByRole("list", { name: "מתכונים" }).getByRole("listitem")).toHaveCount(8);
+
+  await page.getByRole("button", { name: "שמירה לשימוש בלי אינטרנט" }).click();
+  await expect(page.getByText("נשמרו 8 מתכונים במכשיר")).toBeVisible();
+
+  // The service worker serves the app itself once it controls the page.
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByText(/אין חיבור: מוצגת הגרסה ששמורה במכשיר/)).toBeVisible();
+  const cards = page.getByRole("list", { name: "מתכונים" }).getByRole("listitem");
+  await expect(cards).toHaveCount(8);
+
+  // A recipe opens too, from the copy kept earlier.
+  await page
+    .getByRole("list", { name: "מתכונים" })
+    .getByRole("link", { name: /מרק עדשים כתומות/ })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("מרק עדשים כתומות");
+  await expect(page.getByText("2 כוסות עדשים כתומות, שטופות")).toBeVisible();
+  await expect(page.getByText(/אין חיבור: מוצגת הגרסה ששמורה במכשיר/)).toBeVisible();
+
+  await context.setOffline(false);
+});
+
+test("the owner checks the source links and the broken one is marked", async ({ page }) => {
+  test.setTimeout(90_000);
+  const email = await signIn(page);
+  execFileSync("node", ["scripts/seed-sample-book.mjs", email], { stdio: "inherit" });
+  // CI can't reach the internet's sites: answer for the Edge Function with a fixed result.
+  await page.route("**/functions/v1/check-links", (route) =>
+    route.request().method() === "OPTIONS"
+      ? route.fulfill({
+          status: 204,
+          headers: {
+            "access-control-allow-origin": "*",
+            "access-control-allow-headers": "*",
+            "access-control-allow-methods": "POST, OPTIONS",
+          },
+        })
+      : route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          headers: { "access-control-allow-origin": "*" },
+          body: JSON.stringify({ checked: 3, broken: 1, unchecked: 0, remaining: 0 }),
+        }),
+  );
+  await page.goto("/book");
+  await page.getByRole("button", { name: "בדיקת הקישורים" }).click();
+  await expect(page.getByText("נבדקו 3 קישורים, ו־1 לא נפתחים")).toBeVisible();
+});
