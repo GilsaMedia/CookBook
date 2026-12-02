@@ -163,7 +163,8 @@ test("my version: copy, edit a line, make it the default, and cook mode follows"
   await expect(page.getByText("1 כפית כמון")).toBeVisible();
 
   // Cook mode follows the version shown on the page.
-  await page.getByRole("button", { name: "הגרסה שלי", exact: true }).click();
+  // It's the default now, so its name carries "נפתחת תמיד" for screen readers.
+  await page.getByRole("button", { name: /^הגרסה שלי \(נפתחת תמיד\)$/ }).click();
   await page.getByRole("link", { name: "מצב בישול" }).click();
   await expect(page.getByText("2 כפיות כמון").first()).toBeVisible();
 });
