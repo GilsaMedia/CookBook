@@ -288,6 +288,12 @@ export const he = {
       "פותחים כל מנה ורואים את המצרכים שלה, ושם גם משנים את מספר המנות או מחליפים אותה. ליד כל מנה רשום מי הוסיף אותה. רשימת הקניות תיבנה מהארוחה הזאת.",
     ingredientsOf: (title: string) => `מצרכים: ${title}`,
     servingsLabel: "מספר מנות",
+    version: {
+      label: "גרסה",
+      recipe: "המתכון",
+      someoneElses: "גרסה של מישהו אחר",
+      aria: (title: string) => `הגרסה של ${title}`,
+    },
     ingredients: (home: number, n: number) => `מצרכים (${home}/${n} בבית)`,
     atHome: "יש בבית",
     hideIngredients: "הסתרת המצרכים",

@@ -31,6 +31,8 @@ export type MealItem = {
   servings: number | null;
   position: number;
   addedBy: string | null;
+  /** The planner's own version of the recipe this dish uses; null: the recipe itself. */
+  versionId: string | null;
   dishRole: DishRole | null;
   category: string | null;
 };
@@ -119,7 +121,7 @@ export async function getMeal(id: string): Promise<Meal | null> {
   const { data, error } = await db
     .from("meals")
     .select(
-      "id, book_id, title, date, status, created_by, created_at, meal_items(id, meal_id, book_id, recipe_id, servings, position, added_by, recipes(title, dish_role, categories(name)))",
+      "id, book_id, title, date, status, created_by, created_at, meal_items(id, meal_id, book_id, recipe_id, version_id, servings, position, added_by, recipes(title, dish_role, categories(name)))",
     )
     .eq("id", id)
     .maybeSingle();
@@ -135,6 +137,7 @@ export async function getMeal(id: string): Promise<Meal | null> {
       servings: i.servings,
       position: i.position,
       addedBy: i.added_by,
+      versionId: i.version_id,
       dishRole: i.recipes?.dish_role ?? null,
       category: i.recipes?.categories?.name ?? null,
     }))
@@ -239,7 +242,7 @@ export async function removeItem(itemId: string) {
 }
 
 export async function restoreItem(item: MealItem) {
-  const { error } = await supabase().from("meal_items").insert({
+  const row = {
     id: item.id,
     added_by: item.addedBy,
     meal_id: item.mealId,
@@ -247,6 +250,22 @@ export async function restoreItem(item: MealItem) {
     recipe_id: item.recipeId,
     servings: item.servings,
     position: item.position,
-  });
+  };
+  const db = supabase();
+  // With its version; if it was someone else's version, the dish comes back with the recipe.
+  const first = item.versionId
+    ? await db.from("meal_items").insert({ ...row, version_id: item.versionId })
+    : { error: true as const };
+  if (!first.error) return;
+  const { error } = await db.from("meal_items").insert(row);
+  if (error) throw new MealError(error.message);
+}
+
+/** The dish uses one of your versions of its recipe (null: the recipe itself). */
+export async function setVersion(itemId: string, versionId: string | null) {
+  const { error } = await supabase()
+    .from("meal_items")
+    .update({ version_id: versionId })
+    .eq("id", itemId);
   if (error) throw new MealError(error.message);
 }

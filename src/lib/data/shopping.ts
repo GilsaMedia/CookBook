@@ -10,6 +10,7 @@ import {
   type Marks,
 } from "@/lib/shopping";
 import { getMeal, type Meal } from "./meals";
+import { parseIngredients } from "@/lib/recipes/versions";
 import { allRows } from "./paged";
 
 /**
@@ -65,15 +66,46 @@ async function mealInputs(meal: Meal) {
     servings: i.servings,
     recipeServings: servings.get(i.recipeId) ?? null,
   }));
-  const lines: IngredientLine[] = ingredients.map((i) => ({
-    recipeId: i.recipe_id,
-    displayText: i.display_text,
-    canonicalName: i.canonical_name,
-    quantity: i.quantity,
-    unit: i.unit,
-    section: i.section,
-    optional: i.optional,
-  }));
+  // A dish that uses a version is shopped from the version's ingredients. A
+  // version this person can't read (it should always be readable to the
+  // meal's members) falls back to the recipe, never to nothing.
+  const versionIds = [...new Set(meal.items.flatMap((i) => (i.versionId ? [i.versionId] : [])))];
+  const versions = versionIds.length
+    ? await db
+        .from("recipe_versions")
+        .select("id, recipe_id, ingredients")
+        .in("id", versionIds)
+        .then((r) => (r.error ? [] : (r.data ?? [])))
+    : [];
+  const versionOf = new Map(
+    meal.items.flatMap((i) => {
+      const v = versions.find((x) => x.id === i.versionId && x.recipe_id === i.recipeId);
+      return v ? [[i.recipeId, parseIngredients(v.ingredients)] as const] : [];
+    }),
+  );
+  const recipeLines: IngredientLine[] = ingredients
+    .filter((i) => !versionOf.has(i.recipe_id))
+    .map((i) => ({
+      recipeId: i.recipe_id,
+      displayText: i.display_text,
+      canonicalName: i.canonical_name,
+      quantity: i.quantity,
+      unit: i.unit,
+      section: i.section,
+      optional: i.optional,
+    }));
+  const versionLines: IngredientLine[] = [...versionOf].flatMap(([recipeId, list]) =>
+    list.map((i) => ({
+      recipeId,
+      displayText: i.display_text,
+      canonicalName: i.canonical_name,
+      quantity: i.quantity,
+      unit: i.unit,
+      section: i.section as IngredientLine["section"],
+      optional: i.optional,
+    })),
+  );
+  const lines = [...recipeLines, ...versionLines];
   return {
     dishes,
     lines,

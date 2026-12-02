@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DishVersion } from "@/components/meals/DishVersion";
 import { MenuBuilder } from "@/components/meals/MenuBuilder";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -18,6 +19,7 @@ import {
   removeItem,
   restoreItem,
   setServings,
+  setVersion,
   updateMeal,
   type Meal,
   type MealItem,
@@ -81,7 +83,8 @@ export function MealView({ id }: { id: string }) {
 
   const bookId = meal?.bookId;
   // The list follows the meal: any change to its dishes or servings rebuilds it.
-  const dishKey = meal?.items.map((i) => `${i.recipeId}:${i.servings}`).join(",") ?? "";
+  const dishKey =
+    meal?.items.map((i) => `${i.recipeId}:${i.servings}:${i.versionId ?? ""}`).join(",") ?? "";
   useEffect(() => {
     if (!bookId) return;
     bookPeople(bookId).then(setPeople, () => {});
@@ -268,6 +271,16 @@ export function MealView({ id }: { id: string }) {
               {open === item.id && (
                 <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 ring-1 ring-rule">
                   <div className="flex flex-wrap items-center gap-2">
+                    {canPlan && (
+                      <div className="w-full pb-1">
+                        <DishVersion
+                          recipeId={item.recipeId}
+                          versionId={item.versionId}
+                          title={item.title}
+                          onChange={(v) => act(() => setVersion(item.id, v))}
+                        />
+                      </div>
+                    )}
                     <span className="text-sm font-medium">{he.meals.servingsLabel}</span>
                     {canPlan && (
                       <button

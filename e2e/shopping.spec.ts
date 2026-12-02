@@ -55,3 +55,30 @@ test("a meal's shopping list: merged, by section, at home, checks that survive a
   await carrotsNow.click();
   await expect(page.getByRole("status")).toContainText("״גזר״ חזר לרשימה");
 });
+
+test("a dish that uses my version is shopped from the version", async ({ page }) => {
+  test.setTimeout(90_000);
+  const email = await signIn(page);
+  execFileSync("node", ["scripts/seed-sample-book.mjs", email], { stdio: "inherit" });
+  await page.goto("/");
+  await page
+    .getByRole("list", { name: "מתכונים" })
+    .getByRole("link", { name: /מרק עדשים כתומות/ })
+    .click();
+
+  // My version: without the lentils line.
+  await page.getByRole("button", { name: "הגרסה שלי +" }).click();
+  await page.getByRole("button", { name: /^הסרת השורה: 2 כוסות עדשים כתומות/ }).click();
+  await page.getByRole("button", { name: "סיום" }).click();
+
+  await page.getByRole("button", { name: "הוספה לארוחה +" }).click();
+  await page.goto("/meals");
+  await page.getByRole("link", { name: /מגש/ }).first().click();
+  await page.getByRole("button", { name: "מצרכים: מרק עדשים כתומות" }).click();
+  await page.getByLabel("הגרסה של מרק עדשים כתומות").selectOption({ label: "הגרסה שלי" });
+
+  await page.getByRole("link", { name: "יצירת רשימת קניות" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^רשימת קניות · /);
+  await expect(page.getByText("בצל", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/עדשים כתומות/)).toHaveCount(0);
+});
