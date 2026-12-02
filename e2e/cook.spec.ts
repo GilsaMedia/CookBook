@@ -175,6 +175,8 @@ test("a time in a step starts a timer that can be paused and dismissed", async (
   await page.waitForTimeout(1500);
   expect(await running.getByRole("listitem").nth(1).innerText()).toBe(frozen);
   await page.reload();
+  // Cook mode offers to pick up where the cook left off; the timers are still there.
+  await page.getByRole("button", { name: "להמשיך" }).click();
   await expect(running.getByRole("listitem")).toHaveCount(2);
   await page.getByRole("button", { name: /^סגירת הטיימר 25 דקות/ }).click();
   await expect(running.getByRole("listitem")).toHaveCount(1);
