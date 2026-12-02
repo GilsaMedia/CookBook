@@ -111,6 +111,7 @@ export const he = {
     next: "השלב הבא",
     finish: "סיימתי",
     cooked: "בישלתי ✓",
+    inThisStep: "בשלב הזה",
     cookedFailed: "לא הצלחנו לרשום. נסו שוב.",
     noSteps: "למתכון הזה אין שלבים.",
     ingredients: (done: number, total: number) => `מצרכים ${done}/${total}`,

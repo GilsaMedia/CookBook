@@ -38,6 +38,8 @@ export type RecipeCard = {
 export type RecipeIngredient = {
   id: string;
   displayText: string;
+  /** The ingredient's plain Hebrew name, for linking it to steps. */
+  canonicalName?: string | null;
   optional: boolean;
 };
 
