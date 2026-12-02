@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { he } from "@/i18n/he";
+import { DIETS, fits, type Diet } from "@/lib/recipes/diet";
 import { cardMeta } from "@/lib/recipes/format";
 import type { Library, RecipeCard } from "@/lib/recipes/types";
 import { searchItems } from "@/lib/search/hebrew";
@@ -57,6 +58,7 @@ export function LibraryView({
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [tag, setTag] = useState<string | null>(null);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [diets, setDiets] = useState<Diet[]>([]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(query), SEARCH_DEBOUNCE_MS);
@@ -76,10 +78,11 @@ export function LibraryView({
       (r) =>
         (!categoryId || r.categoryId === categoryId) &&
         (!tag || r.tags.includes(tag)) &&
-        (!onlyFavorites || favorites?.has(r.id)),
+        (!onlyFavorites || favorites?.has(r.id)) &&
+        fits(r.diets, diets),
     );
     return searchItems(filtered, debounced, (r) => r.searchText);
-  }, [library.recipes, categoryId, tag, debounced, onlyFavorites, favorites]);
+  }, [library.recipes, categoryId, tag, debounced, onlyFavorites, favorites, diets]);
 
   const heroCard = hero && (
     <section className="rounded-3xl bg-accent px-5 pt-6 pb-12 text-white shadow-sm">{hero}</section>
@@ -101,7 +104,7 @@ export function LibraryView({
       </div>
     );
   }
-  const idle = !pick && !debounced && !categoryId && !tag && !onlyFavorites;
+  const idle = !pick && !debounced && !categoryId && !tag && !onlyFavorites && diets.length === 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -213,6 +216,25 @@ export function LibraryView({
           </button>
         ))}
       </div>
+
+      {!pick && (
+        <div role="group" aria-label={he.diet.label} className="flex flex-wrap items-center gap-2">
+          {DIETS.map((d) => (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={diets.includes(d)}
+              onClick={() =>
+                setDiets((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]))
+              }
+              className={chipClass(diets.includes(d))}
+            >
+              {he.diet[d]}
+            </button>
+          ))}
+          {diets.length > 0 && <span className="text-xs text-muted">{he.diet.note}</span>}
+        </div>
+      )}
 
       {results.length === 0 ? (
         <p role="status" className="py-12 text-center text-muted">

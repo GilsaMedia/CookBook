@@ -1,3 +1,4 @@
+import type { Diet } from "@/lib/recipes/diet";
 import type { Database } from "@/lib/supabase/database.types";
 
 export type DishRole = Database["public"]["Enums"]["dish_role"];
@@ -31,6 +32,8 @@ export type RecipeCard = {
   /** Needs the oven, and can be made a day ahead (menu builder, PRD §13.5). */
   usesOven: boolean;
   makeAhead: boolean;
+  /** Diets its ingredients fit (an estimate; see diet.ts). */
+  diets: Diet[];
   /** When it was added to the book (ISO), for "נוספו לאחרונה". */
   createdAt: string | null;
 };

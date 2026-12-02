@@ -50,7 +50,7 @@ export function RecipeView({
     <article className="flex flex-col gap-5">
       <Link
         href="/"
-        className="press -my-2 flex h-11 w-fit items-center gap-1 text-sm font-medium text-muted"
+        className="press -my-2 flex h-11 w-fit items-center gap-1 text-sm font-medium text-muted print:hidden"
       >
         <svg
           aria-hidden="true"
@@ -100,6 +100,11 @@ export function RecipeView({
               {t}
             </span>
           ))}
+          {recipe.diets.map((d) => (
+            <span key={d} className={chip} title={he.diet.note}>
+              {he.diet[d]}
+            </span>
+          ))}
           <WarningChip names={recipe.warnings} />
         </div>
         {recipe.sourceUrl && (
@@ -124,36 +129,53 @@ export function RecipeView({
         )}
       </header>
 
-      {!isDemo && (
-        <Link
-          href={`/share?recipe=${recipe.id}`}
-          className="press -my-2 flex h-11 w-fit items-center text-sm font-semibold text-accent"
+      <div className="-my-2 flex flex-wrap items-center gap-4 print:hidden">
+        {!isDemo && (
+          <Link
+            href={`/share?recipe=${recipe.id}`}
+            className="press flex h-11 w-fit items-center text-sm font-semibold text-accent"
+          >
+            {he.recipe.share}
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="press flex h-11 items-center gap-1 text-sm font-semibold text-accent"
         >
-          {he.recipe.share}
-        </Link>
+          <span aria-hidden="true">🖨️</span> {he.recipe.print}
+        </button>
+      </div>
+
+      {!isDemo && (
+        <div className="print:hidden">
+          <VersionPanel
+            recipeId={recipe.id}
+            versions={versions}
+            selectedId={versionId}
+            onSelect={setVersionId}
+            onChange={setVersions}
+          />
+        </div>
       )}
 
       {!isDemo && (
-        <VersionPanel
-          recipeId={recipe.id}
-          versions={versions}
-          selectedId={versionId}
-          onSelect={setVersionId}
-          onChange={setVersions}
-        />
+        <div className="print:hidden">
+          <MarksPanel recipeId={recipe.id} />
+        </div>
       )}
-
-      {!isDemo && <MarksPanel recipeId={recipe.id} />}
       {!isDemo && recipe.bookId && (
-        <TagsEditor
-          recipeId={recipe.id}
-          bookId={recipe.bookId}
-          initial={base.tags}
-          onChange={setTags}
-        />
+        <div className="print:hidden">
+          <TagsEditor
+            recipeId={recipe.id}
+            bookId={recipe.bookId}
+            initial={base.tags}
+            onChange={setTags}
+          />
+        </div>
       )}
 
-      <div className="flex gap-3">
+      <div className="flex gap-3 print:hidden">
         <AddToMealButton recipeId={recipe.id} bookId={recipe.bookId ?? null} />
         <Link
           href={`/cook?id=${recipe.id}${chosen && chosen !== original ? `&servings=${chosen}` : ""}&version=${versionId ?? "original"}`}

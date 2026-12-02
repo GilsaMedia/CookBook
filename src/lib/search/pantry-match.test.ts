@@ -19,6 +19,7 @@ const recipe = (id: string, title: string, ingredientNames: string[]): RecipeCar
   dishRole: null,
   usesOven: false,
   makeAhead: false,
+  diets: [],
   createdAt: null,
 });
 

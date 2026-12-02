@@ -148,3 +148,36 @@ test("each step shows the ingredients it uses, and ticking one checks it in the 
   await expect(here.getByRole("button", { name: /גזר/ })).toBeVisible();
   await expect(here.getByRole("button", { name: /בצל/ })).toHaveCount(0);
 });
+
+test("a time in a step starts a timer that can be paused and dismissed", async ({ page }) => {
+  const email = await signIn(page);
+  execFileSync("node", ["scripts/seed-sample-book.mjs", email], { stdio: "inherit" });
+  await page.goto("/");
+  await page
+    .getByRole("list", { name: "מתכונים" })
+    .getByRole("link", { name: /מרק עדשים כתומות/ })
+    .click();
+  await page.getByRole("link", { name: "מצב בישול" }).click();
+
+  // Step 1 says "כ־5 דקות"; step 3 says "25 דקות".
+  await page.getByRole("button", { name: "הפעלת טיימר: 5 דקות" }).click();
+  const running = page.getByRole("list", { name: "טיימרים פעילים" });
+  await expect(running).toContainText(/0[45]:\d\d/);
+
+  await page.getByRole("button", { name: "השלב הבא" }).click();
+  await page.getByRole("button", { name: "השלב הבא" }).click();
+  await page.getByRole("button", { name: "הפעלת טיימר: 25 דקות" }).click();
+  await expect(running.getByRole("listitem")).toHaveCount(2);
+
+  // Pausing freezes the clock; it survives a reload; dismissing removes it.
+  await page.getByRole("button", { name: /^השהיית הטיימר 25 דקות/ }).click();
+  const frozen = await running.getByRole("listitem").nth(1).innerText();
+  await page.waitForTimeout(1500);
+  expect(await running.getByRole("listitem").nth(1).innerText()).toBe(frozen);
+  await page.reload();
+  // Cook mode offers to pick up where the cook left off; the timers are still there.
+  await page.getByRole("button", { name: "להמשיך" }).click();
+  await expect(running.getByRole("listitem")).toHaveCount(2);
+  await page.getByRole("button", { name: /^סגירת הטיימר 25 דקות/ }).click();
+  await expect(running.getByRole("listitem")).toHaveCount(1);
+});

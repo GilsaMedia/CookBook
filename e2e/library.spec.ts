@@ -239,3 +239,22 @@ test("the owner tags a recipe and finds it by the tag in the library", async ({ 
   await chip.click();
   await expect(page.getByRole("list", { name: "מתכונים" }).getByRole("listitem")).toHaveCount(1);
 });
+
+test("the diet filters keep only recipes whose ingredients fit", async ({ page }) => {
+  await signInWithSampleBook(page);
+  const cards = page.getByRole("list", { name: "מתכונים" }).getByRole("listitem");
+  await expect(cards).toHaveCount(8);
+
+  await page.getByRole("button", { name: "טבעוני", exact: true }).click();
+  await expect(page.getByText(/לפי המצרכים בלבד/)).toBeVisible();
+  const vegan = await cards.count();
+  expect(vegan).toBeGreaterThan(0);
+  expect(vegan).toBeLessThan(8);
+  await expect(
+    page.getByRole("list", { name: "מתכונים" }).getByRole("link", { name: /מרק עדשים כתומות/ }),
+  ).toBeVisible();
+
+  // Turning it off brings everything back.
+  await page.getByRole("button", { name: "טבעוני", exact: true }).click();
+  await expect(cards).toHaveCount(8);
+});
