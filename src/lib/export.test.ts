@@ -154,3 +154,72 @@ describe("backupFileName", () => {
     );
   });
 });
+
+describe("versions and marks in an export", () => {
+  const withMine: BackupRows = {
+    ...rows,
+    versions: [
+      {
+        recipe_id: "r2",
+        name: "הגרסה שלי",
+        source_credit: "בלוג",
+        is_default: true,
+        ingredients: [
+          {
+            id: "i1",
+            display_text: "בצל קטן",
+            quantity: null,
+            unit: null,
+            canonical_name: "בצל",
+            section: "produce",
+            optional: false,
+          },
+        ],
+        steps: [{ id: "s1", text: "מבשלים" }],
+      },
+      // A recipe that isn't in the export (not visible): dropped.
+      {
+        recipe_id: "gone",
+        name: "x",
+        source_credit: null,
+        is_default: false,
+        ingredients: [],
+        steps: [],
+      },
+    ],
+    marks: [
+      {
+        recipe_id: "r1",
+        favorite: true,
+        outcome: "worked",
+        note: "פחות מלח",
+        cooked_count: 2,
+        last_cooked_at: null,
+      },
+    ],
+  };
+
+  it("points at recipes by their place in the sorted list", () => {
+    const backup = buildBackup(withMine);
+    const soup = backup.recipes.findIndex((r) => r.title === "מרק עדשים");
+    const salad = backup.recipes.findIndex((r) => r.title === "סלט גזר");
+    expect(backup.versions).toHaveLength(1);
+    expect(backup.versions[0].recipe).toBe(soup);
+    expect(backup.marks[0].recipe).toBe(salad);
+  });
+
+  it("round-trips through the file format", () => {
+    const backup = parseBackup(JSON.stringify(buildBackup(withMine)));
+    expect(backup?.versions[0].name).toBe("הגרסה שלי");
+    expect(backup?.marks[0]).toMatchObject({ favorite: true, outcome: "worked", cooked_count: 2 });
+  });
+
+  it("still reads an older export that has neither", () => {
+    const old = JSON.parse(JSON.stringify(buildBackup(rows)));
+    delete old.versions;
+    delete old.marks;
+    const backup = parseBackup(JSON.stringify(old));
+    expect(backup?.versions).toEqual([]);
+    expect(backup?.marks).toEqual([]);
+  });
+});

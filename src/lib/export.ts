@@ -44,6 +44,39 @@ const ingredient = z.object({
   optional: z.boolean(),
 });
 
+// The exporting person's own versions and marks ("הגרסה שלי", hearts, notes):
+// they belong to a person, not the book, so a restore gives them to whoever
+// restores. `recipe` is the index into `recipes`.
+const myVersion = z.object({
+  recipe: z.number().int().min(0),
+  name: z.string().trim().min(1).max(80),
+  source_credit: text(300).nullable(),
+  is_default: z.boolean(),
+  ingredients: z
+    .array(
+      z.object({
+        id: text(80),
+        display_text: text(500),
+        quantity: z.number().positive().max(10_000_000).nullable(),
+        unit: z.enum(["g", "ml", "unit"]).nullable(),
+        canonical_name: text(200).nullable(),
+        section: text(40),
+        optional: z.boolean(),
+      }),
+    )
+    .max(200),
+  steps: z.array(z.object({ id: text(80), text: text(5000) })).max(100),
+});
+
+const myMark = z.object({
+  recipe: z.number().int().min(0),
+  favorite: z.boolean(),
+  outcome: z.enum(["worked", "didnt"]).nullable(),
+  note: text(2000),
+  cooked_count: z.number().int().min(0).max(1_000_000),
+  last_cooked_at: text(40).nullable(),
+});
+
 const image = z.object({
   url: link,
   credit_name: text(200).nullable(),
@@ -83,10 +116,15 @@ export const backupSchema = z.object({
   images_valid_until: z.string().max(40),
   book: z.object({ name: text(120), categories: z.array(text(120)).max(200) }),
   recipes: z.array(recipe).max(5000),
+  // Older exports have neither.
+  versions: z.array(myVersion).max(5000).default([]),
+  marks: z.array(myMark).max(5000).default([]),
 });
 
 export type Backup = z.infer<typeof backupSchema>;
 export type BackupRecipe = Backup["recipes"][number];
+export type BackupVersion = Backup["versions"][number];
+export type BackupMark = Backup["marks"][number];
 
 /** Database rows as read for an export (one book). */
 export type BackupRows = {
@@ -106,6 +144,9 @@ export type BackupRows = {
     credit_name: string | null;
     credit_url: string | null;
   }[];
+  /** The exporting person's own versions and marks, by recipe id (optional). */
+  versions?: (Omit<BackupVersion, "recipe"> & { recipe_id: string })[];
+  marks?: (Omit<BackupMark, "recipe"> & { recipe_id: string })[];
 };
 
 const byPosition = (a: { position: number }, b: { position: number }) => a.position - b.position;
@@ -149,6 +190,20 @@ export function buildBackup(rows: BackupRows, now = new Date()): Backup {
         .map(({ url, credit_name, credit_url }) => ({ url, credit_name, credit_url })),
     }));
 
+  // Their place in the sorted list, so a restore can find the recipe again.
+  const index = new Map<string, number>();
+  [...rows.recipes]
+    .sort(
+      (a, b) => rank(a.category_id) - rank(b.category_id) || a.title.localeCompare(b.title, "he"),
+    )
+    .forEach((r, i) => index.set(r.id, i));
+  const versions = (rows.versions ?? []).flatMap(({ recipe_id, ...v }) =>
+    index.has(recipe_id) ? [{ ...v, recipe: index.get(recipe_id)! }] : [],
+  );
+  const marks = (rows.marks ?? []).flatMap(({ recipe_id, ...m }) =>
+    index.has(recipe_id) ? [{ ...m, recipe: index.get(recipe_id)! }] : [],
+  );
+
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -156,6 +211,8 @@ export function buildBackup(rows: BackupRows, now = new Date()): Backup {
     images_valid_until: new Date(now.getTime() + IMAGE_LINK_SECONDS * 1000).toISOString(),
     book: { name: rows.bookName, categories: categories.map((c) => c.name) },
     recipes,
+    versions,
+    marks,
   };
 }
 
