@@ -93,7 +93,8 @@ describe("recipe versions", () => {
     // Someone else's default is untouched, and they can't set yours.
     const v = (await keep(viewer, { name: "ג" })).data!;
     await viewer.client.rpc("version_set_default", { p_version: v.id });
-    await viewer.client.rpc("version_set_default", { p_version: a.id });
+    const notMine = await viewer.client.rpc("version_set_default", { p_version: a.id });
+    expect(notMine.error).not.toBeNull();
     const after = await admin()
       .from("recipe_versions")
       .select("id, is_default")

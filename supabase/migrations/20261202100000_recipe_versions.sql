@@ -52,20 +52,27 @@ create policy "recipe_versions: delete own" on public.recipe_versions
   for delete to authenticated
   using (user_id = (select auth.uid()));
 
--- Making one version the default clears the person's previous default in the
--- same statement, so the one-default index never trips.
+-- Making one version the default clears the person's previous default first,
+-- in the same transaction (the one-default index is checked row by row, so
+-- the two changes can't be one update).
 create function public.version_set_default(p_version uuid) returns void
 language plpgsql
 security invoker
 set search_path = ''
 as $$
+declare
+  v_recipe uuid;
 begin
-  update public.recipe_versions v
-     set is_default = (v.id = p_version)
-   where v.user_id = (select auth.uid())
-     and v.recipe_id = (select r.recipe_id from public.recipe_versions r
-                         where r.id = p_version and r.user_id = (select auth.uid()))
-     and (v.is_default or v.id = p_version);
+  select v.recipe_id into v_recipe from public.recipe_versions v
+   where v.id = p_version and v.user_id = (select auth.uid());
+  if v_recipe is null then
+    raise exception 'not your version' using errcode = '42501';
+  end if;
+  update public.recipe_versions
+     set is_default = false
+   where recipe_id = v_recipe and user_id = (select auth.uid()) and is_default
+     and id <> p_version;
+  update public.recipe_versions set is_default = true where id = p_version;
 end;
 $$;
 
