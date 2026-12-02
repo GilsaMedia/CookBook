@@ -461,6 +461,22 @@ Let people the owner trusts add recipes, and let the owner decide what goes into
 ✅ migration 20261202120000_recipe_review.sql, src/lib/data/inbox.ts, src/app/inbox, BookScreen access select, supabase/tests/inbox.test.ts, e2e/inbox.spec.ts
 ```
 
+### Prompt 12 — Rule-based menu builder
+
+```text
+## Objective
+Complete a meal from this book's recipes by rules, and say why each dish was picked.
+
+## Target State
+- src/lib/meals/builder.ts (pure, tested): meal kinds (Friday, weekday, holiday) say which courses are needed; courses the meal lacks are filled first, main first; at most one heavy main (a main that needs the oven or takes 75+ minutes); a cap on oven dishes the meal's own included; dishes sharing ingredients (staples at home don't count) score highest; a make-ahead dish is favored when the meal has none; favorites get a nudge, "לא עבד" dishes are left to last; a recipe with an excluded ingredient is never suggested. No randomness: ties go by title.
+- MenuBuilder on the meal screen: kind chips, oven limit, each pick with its reasons ("משלים: סלט", "חוסך 2 פריטים: גזר, עוף", "אפשר להכין מראש"), lock (stays through a rebuild) and swap (the next best takes its place), "חוסך N פריטים", and "הוספת הכול לארוחה".
+- Recipes carry uses_oven and make_ahead into the library data.
+- Left for Phase 3: oven and burner clashes ("המטבח שלי"), AI "why it fits".
+
+## Progress
+✅ src/lib/meals/builder.ts, builder.test.ts, src/components/meals/MenuBuilder.tsx, MealView.tsx, e2e/meals.spec.ts
+```
+
 ### Phase 2 prompts (outline — run in this order)
 
 Write each in the same shape as the prompts above when you reach it. The scope for each:

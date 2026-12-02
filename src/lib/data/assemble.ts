@@ -24,6 +24,8 @@ export type RecipeRow = {
   servings: number | null;
   cuisine: string | null;
   dish_role: DishRole | null;
+  uses_oven?: boolean;
+  make_ahead?: boolean;
   tags?: string[];
   created_at?: string;
 };
@@ -71,6 +73,8 @@ function card(
     sourceUrl: r.source_url,
     tags: r.tags ?? [],
     dishRole: r.dish_role,
+    usesOven: r.uses_oven ?? false,
+    makeAhead: r.make_ahead ?? false,
     createdAt: r.created_at ?? null,
   };
 }
