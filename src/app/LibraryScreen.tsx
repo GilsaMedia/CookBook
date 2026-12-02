@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useAccess } from "@/components/auth/AuthProvider";
+import { OfflineButton } from "@/components/library/OfflineButton";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { BookSwitcher } from "@/components/library/BookSwitcher";
 import { HomeSections } from "@/components/library/HomeSections";
@@ -19,6 +20,14 @@ import { countSubmissions } from "@/lib/data/inbox";
 import { listMarked } from "@/lib/data/marks";
 import { isDemo } from "@/lib/demo";
 import type { Library } from "@/lib/recipes/types";
+
+const offlineDate = (iso: string) =>
+  new Date(iso).toLocaleString("he-IL", {
+    day: "numeric",
+    month: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
 type State = { status: "loading" } | { status: "error" } | { status: "ready"; library: Library };
 
@@ -150,8 +159,17 @@ export function LibraryScreen() {
               {he.library.share}
             </Link>
           )}
+          <OfflineButton />
           <SignOutButton />
         </div>
+      )}
+      {library?.offlineSavedAt && (
+        <p
+          role="status"
+          className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200"
+        >
+          {he.offline.banner(offlineDate(library.offlineSavedAt))} {he.offline.noPhotos}
+        </p>
       )}
       {synced.map((n) => (
         <p

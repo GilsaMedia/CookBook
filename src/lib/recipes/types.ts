@@ -67,6 +67,9 @@ export type RecipeDetail = Omit<
   imageCredit: ImageCredit | null;
   sourceName: string | null;
   sourceUrl: string | null;
+  /** Whether the source page opened when last checked (null: not checked). */
+  sourceOk?: boolean | null;
+  sourceCheckedAt?: string | null;
   servings: number | null;
   cuisine: string | null;
   dishRole: DishRole | null;
@@ -74,6 +77,8 @@ export type RecipeDetail = Omit<
   steps: RecipeStep[];
   /** The recipe's book (absent in the demo). */
   bookId?: string;
+  /** Shown from the copy kept on this device (no connection); when it was saved (ISO). */
+  offlineSavedAt?: string;
 };
 
 export type Library = {
@@ -81,6 +86,8 @@ export type Library = {
   /** The book shown (null in the demo), and whether the user owns it. */
   bookId?: string | null;
   isOwner?: boolean;
+  /** Shown from the copy kept on this device (no connection); when it was saved (ISO). */
+  offlineSavedAt?: string;
   categories: CategorySummary[];
   recipes: RecipeCard[];
 };

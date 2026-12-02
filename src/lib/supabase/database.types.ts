@@ -848,6 +848,8 @@ export type Database = {
           reviewed_at: string | null;
           search_text: string;
           servings: number | null;
+          source_checked_at: string | null;
+          source_ok: boolean | null;
           source_name: string | null;
           source_url: string | null;
           status: Database["public"]["Enums"]["recipe_status"];
@@ -874,6 +876,8 @@ export type Database = {
           reviewed_at?: string | null;
           search_text?: string;
           servings?: number | null;
+          source_checked_at?: string | null;
+          source_ok?: boolean | null;
           source_name?: string | null;
           source_url?: string | null;
           status?: Database["public"]["Enums"]["recipe_status"];
@@ -900,6 +904,8 @@ export type Database = {
           reviewed_at?: string | null;
           search_text?: string;
           servings?: number | null;
+          source_checked_at?: string | null;
+          source_ok?: boolean | null;
           source_name?: string | null;
           source_url?: string | null;
           status?: Database["public"]["Enums"]["recipe_status"];
