@@ -540,6 +540,19 @@ Deploy: db push, `functions deploy ai`, copy ai-server/ and restart.
 Deploy: db push, `functions deploy --use-api` (check-links is new).
 ```
 
+### Prompt 18 — The week ahead (Phase 3)
+
+```text
+## Target State
+- Weekly planning: /plan shows Sunday to Saturday with each day's meals and "ארוחה חדשה +" (a saved meal for that day, not the tray); previous/next week and "השבוע" (src/lib/meals/week.ts).
+- WhatsApp: share links on the recipe page and the shopping list next to the meal's existing one (src/lib/share.ts). The meal page, copy-link and print already existed. Automatic WhatsApp notifications would need a WhatsApp Business account and its API; not built.
+- Contributor-proposed versions: a contributor sends one of their versions to the owner ("הצעה לבעלי הספר"); the owner sees it in the inbox and accepts (a copy becomes the owner's own version, credited to the author) or declines with a note; the author sees the answer and can send again. Migration 20261203120000; only the owner's two functions write the decision.
+
+## Progress
+✅ week.ts(+test), PlanScreen.tsx, createPlannedMeal, share.ts(+test), RecipeView/ShoppingScreen WhatsApp, migration 20261203120000_version_proposals.sql, versions data + VersionPanel + InboxScreen, supabase/tests/version-proposals.test.ts, e2e (plan, proposals)
+Deploy: db push.
+```
+
 ### Phase 2 prompts (outline — run in this order)
 
 Write each in the same shape as the prompts above when you reach it. The scope for each:

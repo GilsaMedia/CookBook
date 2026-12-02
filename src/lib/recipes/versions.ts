@@ -22,6 +22,10 @@ export type RecipeVersion = {
   ingredients: VersionIngredient[];
   steps: VersionStep[];
   isDefault: boolean;
+  /** Sent to the owner (ISO), and their answer, if any. */
+  proposedAt: string | null;
+  decision: "accepted" | "declined" | null;
+  decisionNote: string | null;
 };
 
 const isObject = (v: unknown): v is Record<string, unknown> =>

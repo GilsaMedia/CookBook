@@ -7,7 +7,8 @@ import {
   type VersionStep,
 } from "@/lib/recipes/versions";
 
-const COLUMNS = "id, recipe_id, name, source_credit, ingredients, steps, is_default";
+const COLUMNS =
+  "id, recipe_id, name, source_credit, ingredients, steps, is_default, proposed_at, decision, decision_note";
 
 function toVersion(row: {
   id: string;
@@ -17,6 +18,9 @@ function toVersion(row: {
   ingredients: unknown;
   steps: unknown;
   is_default: boolean;
+  proposed_at: string | null;
+  decision: string | null;
+  decision_note: string | null;
 }): RecipeVersion {
   return {
     id: row.id,
@@ -26,6 +30,9 @@ function toVersion(row: {
     ingredients: parseIngredients(row.ingredients),
     steps: parseSteps(row.steps),
     isDefault: row.is_default,
+    proposedAt: row.proposed_at,
+    decision: row.decision === "accepted" || row.decision === "declined" ? row.decision : null,
+    decisionNote: row.decision_note,
   };
 }
 
@@ -105,5 +112,71 @@ export async function clearDefault(id: string) {
 
 export async function deleteVersion(id: string) {
   const { error } = await supabase().from("recipe_versions").delete().eq("id", id);
+  if (error) throw error;
+}
+
+/** Sends a version to the book's owner (contributors only), or sends it again. */
+export async function proposeVersion(id: string) {
+  const { error } = await supabase()
+    .from("recipe_versions")
+    .update({ proposed_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw error;
+}
+
+/** Takes a proposal back. */
+export async function withdrawProposal(id: string) {
+  const { error } = await supabase()
+    .from("recipe_versions")
+    .update({ proposed_at: null })
+    .eq("id", id);
+  if (error) throw error;
+}
+
+export type Proposal = {
+  id: string;
+  name: string;
+  recipeId: string;
+  recipeTitle: string;
+  author: string | null;
+  proposedAt: string;
+  ingredients: number;
+  steps: number;
+};
+
+/** The proposals waiting for the owner's answer. */
+export async function listProposals(bookId: string): Promise<Proposal[]> {
+  const { data, error } = await supabase()
+    .from("recipe_versions")
+    .select(
+      "id, name, recipe_id, proposed_at, ingredients, steps, recipes(title), profiles!recipe_versions_user_id_fkey(display_name, email)",
+    )
+    .eq("book_id", bookId)
+    .not("proposed_at", "is", null)
+    .is("decision", null)
+    .order("proposed_at");
+  if (error) throw error;
+  return data.map((v) => ({
+    id: v.id,
+    name: v.name,
+    recipeId: v.recipe_id,
+    recipeTitle: v.recipes?.title ?? "",
+    author: v.profiles?.display_name || v.profiles?.email || null,
+    proposedAt: v.proposed_at!,
+    ingredients: parseIngredients(v.ingredients).length,
+    steps: parseSteps(v.steps).length,
+  }));
+}
+
+export async function acceptProposal(id: string) {
+  const { error } = await supabase().rpc("accept_version_proposal", { p_version: id });
+  if (error) throw error;
+}
+
+export async function declineProposal(id: string, note: string) {
+  const { error } = await supabase().rpc("decline_version_proposal", {
+    p_version: id,
+    p_note: note,
+  });
   if (error) throw error;
 }

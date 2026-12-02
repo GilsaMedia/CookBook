@@ -6,6 +6,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useTray } from "@/components/meals/TrayProvider";
 import { he } from "@/i18n/he";
+import { whatsappLink } from "@/lib/share";
 import {
   finishList,
   isSaved,
@@ -127,8 +128,9 @@ export function ShoppingScreen() {
       .filter(Boolean)
       .join(" · ");
 
-  async function share() {
-    const text = [
+  // What's still to buy, as plain text for sharing.
+  const listText = () =>
+    [
       he.shopping.title(label),
       ...sections.flatMap((s) => [
         "",
@@ -136,6 +138,9 @@ export function ShoppingScreen() {
         ...s.items.filter((i) => !i.checked).map((i) => `• ${line(i)}`),
       ]),
     ].join("\n");
+
+  async function share() {
+    const text = listText();
     try {
       if (navigator.share) await navigator.share({ title: he.shopping.title(label), text });
       else {
@@ -256,6 +261,14 @@ export function ShoppingScreen() {
         <button type="button" onClick={share} className={button}>
           {he.shopping.share}
         </button>
+        <a
+          href={whatsappLink(listText())}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${button} text-center`}
+        >
+          {he.shopping.whatsapp}
+        </a>
         <button type="button" onClick={() => window.print()} className={button}>
           {he.shopping.print}
         </button>

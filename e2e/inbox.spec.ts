@@ -50,3 +50,50 @@ test("a contributor's recipes wait for the owner: approve one, reject one with a
   await gil.goto("/");
   await expect(gil.getByRole("link", { name: /פשטידת תרד/ }).first()).toBeVisible();
 });
+
+test("a contributor's proposed version waits for the owner, who accepts it", async ({
+  browser,
+}) => {
+  const gil = await (await browser.newContext()).newPage();
+  const gilEmail = await signIn(gil);
+  execFileSync("node", ["scripts/seed-sample-book.mjs", gilEmail], { stdio: "inherit" });
+  const gilId = await userId(gilEmail);
+
+  const dana = await (await browser.newContext()).newPage();
+  const danaId = await userId(await signIn(dana));
+
+  const db = admin();
+  const { data: owned } = await db
+    .from("book_members")
+    .select("book_id")
+    .eq("user_id", gilId)
+    .eq("role", "owner")
+    .single();
+  const bookId = owned!.book_id;
+  await db.from("book_members").insert({ book_id: bookId, user_id: danaId, role: "contributor" });
+  const { data: recipe } = await db
+    .from("recipes")
+    .select("id")
+    .eq("book_id", bookId)
+    .eq("title", "שקשוקה")
+    .single();
+  // Dana keeps a version of the shakshuka and sends it to Gil.
+  await db.from("recipe_versions").insert({
+    user_id: danaId,
+    book_id: bookId,
+    recipe_id: recipe!.id,
+    name: "שקשוקה חריפה",
+    ingredients: [{ id: "i1", display_text: "3 ביצים", quantity: null, unit: null }],
+    steps: [{ id: "s1", text: "מבשלים" }],
+    proposed_at: new Date().toISOString(),
+  });
+
+  await gil.goto("/inbox");
+  await expect(gil.getByRole("heading", { name: /הצעות לגרסאות · 1/ })).toBeVisible();
+  await gil.getByRole("button", { name: "קבלה כגרסה" }).click();
+  await expect(gil.getByRole("heading", { name: /הצעות לגרסאות/ })).toHaveCount(0);
+
+  // It's now one of Gil's own versions of the recipe.
+  await gil.goto(`/recipe?id=${recipe!.id}`);
+  await expect(gil.getByRole("button", { name: /^שקשוקה חריפה · / })).toBeVisible();
+});

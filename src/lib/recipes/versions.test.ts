@@ -26,6 +26,9 @@ const v = (id: string, isDefault = false): RecipeVersion => ({
   ],
   steps: [{ id: "s1", text: "מערבבים" }],
   isDefault,
+  proposedAt: null,
+  decision: null,
+  decisionNote: null,
 });
 
 describe("pickVersion", () => {

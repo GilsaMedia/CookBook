@@ -8,7 +8,9 @@ import {
   createVersion,
   deleteVersion,
   makeDefault,
+  proposeVersion,
   saveVersion,
+  withdrawProposal,
 } from "@/lib/data/versions";
 import type { RecipeVersion, VersionIngredient, VersionStep } from "@/lib/recipes/versions";
 
@@ -28,6 +30,7 @@ export function VersionPanel({
   selectedId,
   onSelect,
   onChange,
+  canPropose = false,
 }: {
   recipeId: string;
   versions: RecipeVersion[];
@@ -35,6 +38,8 @@ export function VersionPanel({
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onChange: (versions: RecipeVersion[]) => void;
+  /** A contributor can send a version to the owner of the book. */
+  canPropose?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState(false);
@@ -144,6 +149,50 @@ export function VersionPanel({
               }
             />
           </div>
+          {canPropose && (
+            <div className="flex flex-col gap-2 text-sm">
+              {selected.proposedAt && !selected.decision && (
+                <>
+                  <p>{t.proposed}</p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      run(async () => {
+                        await withdrawProposal(selected.id);
+                        replace({ ...selected, proposedAt: null });
+                      })
+                    }
+                    className={`${pill} w-fit bg-white`}
+                  >
+                    {t.withdraw}
+                  </button>
+                </>
+              )}
+              {selected.decision === "accepted" && <p className="font-medium">{t.accepted}</p>}
+              {selected.decision === "declined" && (
+                <p className="font-medium text-red-700">{t.declined(selected.decisionNote)}</p>
+              )}
+              {(!selected.proposedAt || selected.decision === "declined") && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    run(async () => {
+                      await proposeVersion(selected.id);
+                      replace({
+                        ...selected,
+                        proposedAt: new Date().toISOString(),
+                        decision: null,
+                        decisionNote: null,
+                      });
+                    })
+                  }
+                  className={`${pill} w-fit bg-white text-accent`}
+                >
+                  {selected.decision === "declined" ? t.sendAgain : t.propose}
+                </button>
+              )}
+            </div>
+          )}
           {editing && (
             <Editor
               version={selected}

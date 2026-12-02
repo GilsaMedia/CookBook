@@ -160,3 +160,24 @@ test("two oven temperatures clash in one oven, and not once the kitchen has two"
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^מגש הארוחה/);
   await expect(clash).toHaveCount(0);
 });
+
+test("the weekly plan: plan a meal for a day and find it there", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signIn(page);
+  await page.goto("/plan");
+  await expect(page.getByRole("heading", { name: "תכנון שבועי" })).toBeVisible();
+  const days = page.getByRole("list", { name: "ימי השבוע" });
+  await expect(days.getByRole("listitem")).toHaveCount(7);
+
+  await page.getByRole("button", { name: "תכנון ארוחה ליום שישי" }).click();
+  await expect(page).toHaveURL(/\/meals\?id=/);
+
+  await page.goto("/plan");
+  const friday = days.getByRole("listitem").filter({ hasText: /^יום שישי/ });
+  await expect(friday.getByRole("link", { name: /יום שישי/ })).toBeVisible();
+
+  // Next week is empty, and "השבוע" brings you back.
+  await page.getByRole("button", { name: "שבוע הבא" }).click();
+  await expect(page.getByRole("button", { name: "השבוע", exact: true })).toBeVisible();
+  await expect(days.getByRole("link")).toHaveCount(0);
+});

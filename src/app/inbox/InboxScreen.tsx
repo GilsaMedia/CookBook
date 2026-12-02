@@ -20,6 +20,7 @@ import {
   type Submission,
   type SubmissionBody,
 } from "@/lib/data/inbox";
+import { acceptProposal, declineProposal, listProposals, type Proposal } from "@/lib/data/versions";
 
 const t = he.inbox;
 const btn = "press flex h-11 items-center rounded-full px-4 text-sm font-semibold ring-1 ring-rule";
@@ -28,7 +29,7 @@ const field = "w-full rounded-xl bg-white px-3 py-2 text-base ring-1 ring-rule";
 type State =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "ready"; book: CurrentBook; items: Submission[] };
+  | { status: "ready"; book: CurrentBook; items: Submission[]; proposals: Proposal[] };
 
 /**
  * The approval inbox (PRD §13.2). The owner approves, edits and approves,
@@ -51,6 +52,8 @@ export function InboxScreen() {
         status: "ready",
         book,
         items: await listSubmissions(book.id, book.role === "owner"),
+        // Only the owner has proposals to answer (and a book without the column yet has none).
+        proposals: book.role === "owner" ? await listProposals(book.id).catch(() => []) : [],
       };
     })().then(
       (next) => live && setState(next),
@@ -66,7 +69,7 @@ export function InboxScreen() {
   if (state.status === "error")
     return <p className="py-16 text-center text-muted">{he.common.loadFailed}</p>;
 
-  const { book, items } = state;
+  const { book, items, proposals } = state;
   const owner = book.role === "owner";
   const pending = items.filter((i) => i.status === "pending");
   const rejected = items.filter((i) => i.status === "rejected");
@@ -84,7 +87,20 @@ export function InboxScreen() {
         <p className="text-muted">{owner ? t.ownerHint : t.mineHint}</p>
       </header>
 
-      {items.length === 0 && <p className="text-muted">{t.empty}</p>}
+      {items.length === 0 && proposals.length === 0 && <p className="text-muted">{t.empty}</p>}
+
+      {proposals.length > 0 && (
+        <section aria-labelledby="proposals" className="flex flex-col gap-3">
+          <h2 id="proposals" className="text-xl font-bold">
+            {t.proposals} · {proposals.length}
+          </h2>
+          <ul className="flex flex-col gap-3">
+            {proposals.map((p) => (
+              <ProposalCard key={p.id} proposal={p} onDone={load} />
+            ))}
+          </ul>
+        </section>
+      )}
 
       {pending.length > 0 && (
         <section aria-labelledby="pending" className="flex flex-col gap-3">
@@ -112,6 +128,92 @@ export function InboxScreen() {
         </section>
       )}
     </div>
+  );
+}
+
+/** A version someone proposed: accept it as a version, or decline with a note. */
+function ProposalCard({ proposal, onDone }: { proposal: Proposal; onDone: () => Promise<void> }) {
+  const [declining, setDeclining] = useState(false);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setError(false);
+    try {
+      await action();
+      await onDone();
+    } catch {
+      setError(true);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className="flex flex-col gap-3 rounded-2xl bg-white p-4 ring-1 ring-rule">
+      <div className="flex flex-col gap-0.5">
+        <p className="text-lg font-semibold">{proposal.name}</p>
+        <Link
+          href={`/recipe?id=${proposal.recipeId}`}
+          className="text-sm text-muted underline-offset-4 hover:underline"
+        >
+          {t.proposalOn(proposal.recipeTitle)}
+        </Link>
+        <p className="text-sm text-muted">
+          {[
+            proposal.author ? t.from(proposal.author) : null,
+            t.proposalSize(proposal.ingredients, proposal.steps),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => run(() => acceptProposal(proposal.id))}
+          className={`${btn} bg-accent text-white`}
+        >
+          {t.accept}
+        </button>
+        <button
+          type="button"
+          onClick={() => setDeclining((v) => !v)}
+          className={`${btn} bg-white text-red-700`}
+        >
+          {t.decline}
+        </button>
+      </div>
+      {declining && (
+        <div className="flex flex-col gap-2">
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            {t.declineNote}
+            <textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              rows={2}
+              maxLength={1000}
+              className={field}
+            />
+          </label>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => run(() => declineProposal(proposal.id, note))}
+            className={`${btn} w-fit bg-white text-red-700`}
+          >
+            {t.declineSend}
+          </button>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {t.failed}
+        </p>
+      )}
+    </li>
   );
 }
 
