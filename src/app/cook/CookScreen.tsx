@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMediaQuery, useWakeLock } from "@/components/cook/hooks";
 import { IngredientRows } from "@/components/cook/IngredientRows";
 import { IngredientsSheet } from "@/components/cook/IngredientsSheet";
+import { ServingsStepper } from "@/components/recipe/ServingsStepper";
 import { he } from "@/i18n/he";
 import { getRecipe } from "@/lib/data";
 import {
@@ -22,6 +23,7 @@ import {
 } from "@/lib/data/cook";
 import { clampStep, cookProgress, CookSync, type CookSnapshot } from "@/lib/cook";
 import { isDemo } from "@/lib/demo";
+import { scaleFactor, scaleText } from "@/lib/recipes/scale";
 import type { RecipeDetail } from "@/lib/recipes/types";
 
 /** Critically damped (PLAN §5). */
@@ -77,8 +79,25 @@ function CookLoader({ id }: { id: string }) {
  * storing fails (offline, or an older database), cooking goes on on this
  * screen alone.
  */
-function Cook({ recipe }: { recipe: RecipeDetail }) {
+function Cook({ recipe: base }: { recipe: RecipeDetail }) {
   const router = useRouter();
+  // Servings: the recipe's own, or what the recipe page was set to (?servings=).
+  const original = base.servings ? Math.round(base.servings) : null;
+  const asked = Number(useSearchParams().get("servings"));
+  const [chosen, setChosen] = useState<number | null>(
+    original && Number.isInteger(asked) && asked >= 1 && asked <= 99 ? asked : original,
+  );
+  // Ingredient ids stay the same, so checks survive a change of servings.
+  const recipe = useMemo(() => {
+    const factor = scaleFactor(original, chosen);
+    return {
+      ...base,
+      ingredients: base.ingredients.map((i) => ({
+        ...i,
+        displayText: scaleText(i.displayText, factor),
+      })),
+    };
+  }, [base, original, chosen]);
   const reduce = useReducedMotion();
   const wide = useMediaQuery("(min-width: 768px)");
   const screenOn = useWakeLock();
@@ -230,6 +249,12 @@ function Cook({ recipe }: { recipe: RecipeDetail }) {
           {count > 0 ? he.cook.header(step + 1, count, recipe.title) : recipe.title}
         </h1>
       </header>
+
+      {original && chosen && (
+        <div className="shrink-0 border-b border-rule bg-white px-4 py-2">
+          <ServingsStepper value={chosen} original={original} onChange={setChosen} large />
+        </div>
+      )}
 
       {!screenOn && !wakeNoteClosed && (
         <div

@@ -110,3 +110,25 @@ test("a big book: every recipe's ingredients count, past the first 1,000", async
   await expect(grid.getByRole("listitem")).toHaveCount(150);
   await expect(grid.getByText("מכיל הל")).toHaveCount(150);
 });
+
+test("the servings stepper scales the ingredients and carries into cook mode", async ({ page }) => {
+  await signInWithSampleBook(page);
+  await page
+    .getByRole("list", { name: "מתכונים" })
+    .getByRole("link", { name: /מרק עדשים/ })
+    .click();
+  await expect(page.getByText("2 כוסות עדשים כתומות, שטופות")).toBeVisible();
+
+  await page.getByRole("button", { name: "יותר מנות" }).click();
+  await expect(page.getByText(/^המתכון המקורי:/)).toBeVisible();
+  const doubled = page.getByRole("button", { name: "פחות מנות" });
+  await expect(doubled).toBeEnabled();
+
+  // Scaled text replaces the original line; a line with no amount stays.
+  await expect(page.getByText("2 כוסות עדשים כתומות, שטופות")).toHaveCount(0);
+
+  // Cook mode opens at the chosen servings.
+  await page.getByRole("link", { name: "מצב בישול" }).click();
+  await expect(page).toHaveURL(/servings=\d+/);
+  await expect(page.getByRole("group", { name: "מספר מנות" })).toBeVisible();
+});
