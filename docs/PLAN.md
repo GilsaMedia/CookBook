@@ -503,6 +503,18 @@ Deploy: the ai-server files go to ~/apps/cookbook-ai and the service restarts; `
 ✅ src/lib/export.ts, data/export.ts, data/meals.ts, data/shopping.ts, DishVersion.tsx, supabase/tests/meal-versions.test.ts, e2e/shopping.spec.ts
 ```
 
+### Prompt 15 — Hands full in the kitchen (Phase 3)
+
+```text
+## Target State
+- Timers in steps: cook mode finds the times a step mentions ("25 דקות", "חצי שעה", "10-15 דקות" starts at 15) and offers a ⏱ button for each; several timers run at once above the step buttons, with pause, dismiss, a beep and vibration at the end. They live in the tab's session storage as absolute end times, so a reload keeps them (src/lib/timers.ts, useTimers.ts, TimersBar.tsx).
+- Print views: a print button on the recipe page, with the app's chrome hidden when printing (the meal page and shopping list already print).
+- Diet filters: vegetarian, vegan, gluten-free, dairy-free chips in the library, worked out from ingredients (src/lib/recipes/diet.ts). An estimate, and the app says so: a recipe is marked only when no ingredient is known to break the diet.
+
+## Progress
+✅ timers.ts(+test), useTimers.ts, TimersBar.tsx, CookScreen.tsx, RecipeView.tsx (print), diet.ts(+test), LibraryView.tsx, e2e/cook.spec.ts, e2e/library.spec.ts
+```
+
 ### Phase 2 prompts (outline — run in this order)
 
 Write each in the same shape as the prompts above when you reach it. The scope for each:

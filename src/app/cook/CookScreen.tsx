@@ -6,6 +6,8 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { useMediaQuery, useWakeLock } from "@/components/cook/hooks";
 import { IngredientRows } from "@/components/cook/IngredientRows";
+import { TimersBar } from "@/components/cook/TimersBar";
+import { useTimers } from "@/components/cook/useTimers";
 import { IngredientsSheet } from "@/components/cook/IngredientsSheet";
 import { ServingsStepper } from "@/components/recipe/ServingsStepper";
 import { he } from "@/i18n/he";
@@ -25,6 +27,7 @@ import {
   type CookRow,
 } from "@/lib/data/cook";
 import { ingredientsInStep } from "@/lib/cook-links";
+import { findTimes } from "@/lib/timers";
 import { clampStep, cookProgress, CookSync, type CookSnapshot } from "@/lib/cook";
 import { isDemo } from "@/lib/demo";
 import { scaleFactor, scaleText } from "@/lib/recipes/scale";
@@ -194,6 +197,12 @@ function Cook({ recipe: plain, versions }: { recipe: RecipeDetail; versions: Rec
   const step = clampStep(snap.step, count);
   const last = Math.max(0, count - 1);
   const progress = cookProgress(recipe.ingredients, snap.checked);
+  const timers = useTimers(recipe.id);
+  // The times this step mentions: a tap starts a countdown for each.
+  const stepTimes = useMemo(
+    () => (count > 0 ? findTimes(recipe.steps[step].text) : []),
+    [recipe, step, count],
+  );
   // The ingredients this step uses, to tick off right where they're needed.
   const inStep = useMemo(
     () => (count > 0 ? ingredientsInStep(recipe.steps[step].text, recipe.ingredients) : []),
@@ -342,6 +351,25 @@ function Cook({ recipe: plain, versions }: { recipe: RecipeDetail; versions: Rec
               </motion.p>
             </AnimatePresence>
           )}
+          {phase !== "loading" && stepTimes.length > 0 && (
+            <ul aria-label={he.cook.timers.offer} className="mt-6 flex flex-wrap gap-2">
+              {stepTimes.map((time) => (
+                <li key={`${time.start}`}>
+                  <button
+                    type="button"
+                    aria-label={he.cook.timers.start(time.label)}
+                    onClick={() =>
+                      timers.start(he.cook.timers.forStep(time.label, step + 1), time.seconds)
+                    }
+                    className="press flex min-h-11 items-center gap-2 rounded-full bg-accent/10 px-4 text-base font-semibold text-accent ring-1 ring-accent/30"
+                  >
+                    <span aria-hidden="true">⏱</span>
+                    {time.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           {phase !== "loading" && count > 0 && inStep.length > 0 && (
             <div className="mt-6 flex flex-col gap-2" data-testid="in-this-step">
               <h2 className="text-base font-semibold text-muted">{he.cook.inThisStep}</h2>
@@ -378,6 +406,13 @@ function Cook({ recipe: plain, versions }: { recipe: RecipeDetail; versions: Rec
           {error}
         </p>
       )}
+
+      <TimersBar
+        timers={timers.timers}
+        now={timers.now}
+        onToggle={timers.toggle}
+        onDismiss={timers.dismiss}
+      />
 
       <footer className="relative z-20 flex shrink-0 gap-3 border-t border-rule bg-paper px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <button

@@ -126,7 +126,7 @@ export async function supabaseLibrary(): Promise<Library> {
     allRows((from, to) =>
       db
         .from("ingredients")
-        .select("id, recipe_id, display_text, canonical_name, optional, position")
+        .select("id, recipe_id, display_text, canonical_name, section, optional, position")
         .eq("book_id", book.id)
         .order("id")
         .range(from, to),
@@ -161,7 +161,7 @@ export async function supabaseRecipe(id: string): Promise<RecipeDetail | null> {
   const [ingredients, steps, rules, images] = await Promise.all([
     db
       .from("ingredients")
-      .select("id, recipe_id, display_text, canonical_name, optional, position")
+      .select("id, recipe_id, display_text, canonical_name, section, optional, position")
       .eq("recipe_id", id),
     db.from("steps").select("id, recipe_id, text, position").eq("recipe_id", id),
     exclusions(db, recipe.book_id),

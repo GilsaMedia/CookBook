@@ -1,3 +1,4 @@
+import { dietsOf } from "@/lib/recipes/diet";
 import { findExcluded } from "@/lib/recipes/exclusions";
 import { normalizeHebrew } from "@/lib/search/hebrew";
 import type {
@@ -34,6 +35,7 @@ export type IngredientRow = {
   recipe_id: string;
   display_text: string;
   canonical_name: string | null;
+  section?: string | null;
   optional: boolean;
   position: number;
 };
@@ -73,6 +75,9 @@ function card(
     sourceUrl: r.source_url,
     tags: r.tags ?? [],
     dishRole: r.dish_role,
+    diets: dietsOf(
+      ingredients.map((i) => ({ name: i.canonical_name ?? i.display_text, section: i.section })),
+    ),
     usesOven: r.uses_oven ?? false,
     makeAhead: r.make_ahead ?? false,
     createdAt: r.created_at ?? null,

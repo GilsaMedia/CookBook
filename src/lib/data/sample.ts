@@ -93,6 +93,7 @@ export function sampleRows() {
         recipe_id: r.id,
         display_text: ing.display_text,
         canonical_name: ing.canonical_name,
+        section: ing.section,
         optional: ing.optional,
         position,
       }),

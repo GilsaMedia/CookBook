@@ -24,6 +24,7 @@ const dish = (
     dishRole,
     usesOven: false,
     makeAhead: false,
+    diets: [],
     createdAt: null,
     ...rest,
   };
