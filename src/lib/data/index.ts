@@ -1,5 +1,5 @@
 import { isDemo } from "@/lib/demo";
-import { looksOffline } from "@/lib/offline";
+import { knownOffline, looksOffline } from "@/lib/offline";
 import type { Library, RecipeDetail } from "@/lib/recipes/types";
 import { assembleLibrary, assembleRecipe } from "./assemble";
 import { SAMPLE_BOOK_NAME, sampleRows } from "./sample";
@@ -29,6 +29,12 @@ export async function getLibrary(): Promise<Library> {
   if (isDemo) return demoLibrary();
   const { supabaseLibrary } = await import("./supabase");
   const { offlineStore, LIBRARY_KEY } = await import("./offline-cache");
+  // The browser already knows there's no connection: don't wait for the
+  // requests (the client retries failed ones for several seconds).
+  if (knownOffline()) {
+    const kept = await offlineStore.load<Library>(LIBRARY_KEY);
+    if (kept) return { ...kept.data, offlineSavedAt: kept.savedAt };
+  }
   try {
     const library = await supabaseLibrary();
     // Kept for the next time there's no signal (only for this user).
@@ -47,6 +53,10 @@ export async function getRecipe(id: string): Promise<RecipeDetail | null> {
   if (isDemo) return demoRecipe(id);
   const { supabaseRecipe } = await import("./supabase");
   const { offlineStore, recipeKey } = await import("./offline-cache");
+  if (knownOffline()) {
+    const kept = await offlineStore.load<RecipeDetail>(recipeKey(id));
+    if (kept) return { ...kept.data, offlineSavedAt: kept.savedAt };
+  }
   try {
     const recipe = await supabaseRecipe(id);
     if (recipe) void offlineStore.save(recipeKey(id), recipe);

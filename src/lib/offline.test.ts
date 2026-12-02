@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { createStore, looksOffline, type Backend } from "./offline";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createStore, knownOffline, looksOffline, type Backend } from "./offline";
 
 const memory = (): Backend & { map: Map<string, unknown> } => {
   const map = new Map<string, unknown>();
@@ -63,5 +63,18 @@ describe("looksOffline", () => {
     expect(looksOffline(new Error("NetworkError when attempting to fetch resource."))).toBe(true);
     expect(looksOffline(new Error("permission denied for table recipes"))).toBe(false);
     expect(looksOffline({ message: "JWT expired" })).toBe(false);
+  });
+});
+
+describe("knownOffline", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("follows what the browser says", () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    expect(knownOffline()).toBe(true);
+    expect(looksOffline(new Error("anything"))).toBe(true);
+    vi.stubGlobal("navigator", { onLine: true });
+    expect(knownOffline()).toBe(false);
+    expect(looksOffline(new Error("permission denied"))).toBe(false);
   });
 });
