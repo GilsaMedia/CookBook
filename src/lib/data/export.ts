@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabase/client";
 import { IMAGE_LINK_SECONDS, buildBackup, type Backup, type BackupRows } from "@/lib/export";
 import { importSourceImage, type CurrentBook } from "./book";
+import { parseIngredients, parseSteps } from "@/lib/recipes/versions";
 import { allRows } from "./paged";
 
 const IMAGE_BUCKET = "recipe-images";
@@ -58,6 +59,21 @@ export async function exportBook(book: { id: string; name: string }): Promise<Ba
     ),
   ]);
 
+  // The person's own versions and marks. Without the tables (not migrated
+  // yet) the book still exports.
+  const [versions, marks] = await Promise.all([
+    db
+      .from("recipe_versions")
+      .select("recipe_id, name, source_credit, is_default, ingredients, steps")
+      .eq("book_id", book.id)
+      .then((r) => (r.error ? [] : (r.data ?? []))),
+    db
+      .from("recipe_marks")
+      .select("recipe_id, favorite, outcome, note, cooked_count, last_cooked_at")
+      .eq("book_id", book.id)
+      .then((r) => (r.error ? [] : (r.data ?? []))),
+  ]);
+
   const signed = new Map<string, string>();
   const paths = images.map((i) => i.storage_path);
   for (let i = 0; i < paths.length; i += 100) {
@@ -77,6 +93,12 @@ export async function exportBook(book: { id: string; name: string }): Promise<Ba
       ...i,
       url: signed.get(storage_path) ?? null,
     })),
+    versions: versions.map((v) => ({
+      ...v,
+      ingredients: parseIngredients(v.ingredients),
+      steps: parseSteps(v.steps),
+    })),
+    marks: marks.map((m) => ({ ...m, outcome: m.outcome })),
   };
   return buildBackup(rows);
 }
@@ -179,6 +201,17 @@ export async function restoreBackup(
         ),
     ),
   );
+  // The restoring person's own versions and marks, best effort: the recipes
+  // are already in, so a failure here must not undo them.
+  const versionRows = backup.versions.flatMap(({ recipe, ...v }) =>
+    toSave[recipe] ? [{ ...v, recipe_id: toSave[recipe].newId, book_id: book.id }] : [],
+  );
+  if (versionRows.length) await db.from("recipe_versions").insert(versionRows);
+  const markRows = backup.marks.flatMap(({ recipe, ...m }) =>
+    toSave[recipe] ? [{ ...m, recipe_id: toSave[recipe].newId, book_id: book.id }] : [],
+  );
+  if (markRows.length) await db.from("recipe_marks").insert(markRows);
+
   let restored = 0;
   for (let i = 0; i < photos.length; i += 4) {
     const results = await Promise.all(photos.slice(i, i + 4).map((p) => p()));

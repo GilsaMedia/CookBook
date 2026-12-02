@@ -180,7 +180,13 @@ test("heart a recipe, note that it worked, and find it under מועדפים", as
   await page.getByRole("button", { name: "עבד", exact: true }).click();
   const note = page.getByRole("textbox", { name: "הערה" });
   await note.fill("פחות מלח");
-  await note.blur();
+  // The note saves when the field loses focus: wait for it before reloading.
+  await Promise.all([
+    page.waitForResponse(
+      (r) => r.url().includes("recipe_marks") && r.request().method() !== "GET" && r.ok(),
+    ),
+    note.blur(),
+  ]);
 
   await page.reload();
   await expect(page.getByRole("button", { name: "הסרה מהמועדפים" })).toHaveAttribute(

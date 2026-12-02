@@ -491,6 +491,18 @@ Complete a meal from this book's recipes by rules, and say why each dish was pic
 Deploy: the ai-server files go to ~/apps/cookbook-ai and the service restarts; `functions deploy ai`.
 ```
 
+### Prompt 14 — Versions everywhere (finishing 10b)
+
+```text
+## Target State
+- A meal's dish can use one of your versions ("גרסה" in the dish's panel). The shopping list is built from the version's ingredients, and rebuilds when it changes.
+- Migration 20261202140000: everyone who can see a meal can read the version it uses (and only that one), so the shared list is the same for all; only the author can pick a version, and only for the same recipe; a swapped dish goes back to the recipe.
+- The JSON export includes the person's own versions and marks (by recipe index); a restore gives them to whoever restores; older backups still load.
+
+## Progress
+✅ src/lib/export.ts, data/export.ts, data/meals.ts, data/shopping.ts, DishVersion.tsx, supabase/tests/meal-versions.test.ts, e2e/shopping.spec.ts
+```
+
 ### Phase 2 prompts (outline — run in this order)
 
 Write each in the same shape as the prompts above when you reach it. The scope for each:
