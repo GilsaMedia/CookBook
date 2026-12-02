@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { KitchenSection } from "@/components/book/KitchenSection";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { he } from "@/i18n/he";
 import { getCurrentBook, type CurrentBook } from "@/lib/data/book";
@@ -167,6 +168,8 @@ function Settings({ book, initialMembers }: { book: CurrentBook; initialMembers:
           </p>
         )}
       </section>
+
+      <KitchenSection bookId={book.id} />
 
       <ExportSection book={book} />
       <RestoreSection book={book} />

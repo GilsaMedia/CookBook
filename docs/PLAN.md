@@ -515,6 +515,19 @@ Deploy: the ai-server files go to ~/apps/cookbook-ai and the service restarts; `
 ✅ timers.ts(+test), useTimers.ts, TimersBar.tsx, CookScreen.tsx, RecipeView.tsx (print), diet.ts(+test), LibraryView.tsx, e2e/cook.spec.ts, e2e/library.spec.ts
 ```
 
+### Prompt 16 — The oven has one door (Phase 3, advanced menu builder)
+
+```text
+## Target State
+- "המטבח שלי" in book settings: ovens (1–4) and burners (1–8), owner-only, saved on every tap (migration 20261203100000).
+- src/lib/meals/kitchen.ts: dishes within 25° share an oven; more oven temperatures than ovens, more pots than burners, and more than 150 hands-on minutes each give a warning on the meal screen. The builder never suggests a dish that wouldn't fit.
+- "למה זה מתאים? (Claude)": the new `explain_menu` AI job turns the dishes and the rules' reasons into 2–3 Hebrew sentences. It sends nothing else, and goes through the usual access checks and daily limits.
+
+## Progress
+✅ migration 20261203100000_kitchen.sql, kitchen.ts(+test), builder.ts, KitchenSection.tsx, KitchenWarnings.tsx, MenuBuilder.tsx, ai-server/tasks.mjs, supabase/functions/ai, src/lib/ai/client.ts, supabase/tests/kitchen.test.ts, e2e/meals.spec.ts
+Deploy: db push, `functions deploy ai`, copy ai-server/ and restart.
+```
+
 ### Phase 2 prompts (outline — run in this order)
 
 Write each in the same shape as the prompts above when you reach it. The scope for each:

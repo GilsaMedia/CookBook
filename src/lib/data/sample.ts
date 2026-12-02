@@ -85,6 +85,8 @@ export function sampleRows() {
       cuisine: r.cuisine,
       dish_role: r.dish_role,
       uses_oven: r.uses_oven,
+      oven_temp: r.oven_temp,
+      uses_stovetop: r.uses_stovetop,
       make_ahead: r.make_ahead,
     });
     r.ingredients.forEach((ing, position) =>

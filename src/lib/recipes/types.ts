@@ -31,6 +31,11 @@ export type RecipeCard = {
   dishRole: DishRole | null;
   /** Needs the oven, and can be made a day ahead (menu builder, PRD §13.5). */
   usesOven: boolean;
+  /** Oven temperature in °C, when it has one. */
+  ovenTemp: number | null;
+  usesStovetop: boolean;
+  /** Hands-on minutes (not waiting time), when known. */
+  activeMinutes: number | null;
   makeAhead: boolean;
   /** Diets its ingredients fit (an estimate; see diet.ts). */
   diets: Diet[];

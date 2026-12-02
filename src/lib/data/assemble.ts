@@ -26,6 +26,9 @@ export type RecipeRow = {
   cuisine: string | null;
   dish_role: DishRole | null;
   uses_oven?: boolean;
+  oven_temp?: number | null;
+  uses_stovetop?: boolean;
+  active_minutes?: number | null;
   make_ahead?: boolean;
   tags?: string[];
   created_at?: string;
@@ -79,6 +82,9 @@ function card(
       ingredients.map((i) => ({ name: i.canonical_name ?? i.display_text, section: i.section })),
     ),
     usesOven: r.uses_oven ?? false,
+    ovenTemp: r.oven_temp ?? null,
+    usesStovetop: r.uses_stovetop ?? false,
+    activeMinutes: r.active_minutes ?? null,
     makeAhead: r.make_ahead ?? false,
     createdAt: r.created_at ?? null,
   };
