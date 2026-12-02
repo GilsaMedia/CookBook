@@ -50,7 +50,14 @@ export async function countSubmissions(bookId: string): Promise<number> {
     .eq("book_id", bookId)
     .in("status", ["pending", "rejected"]);
   if (error) throw error;
-  return count ?? 0;
+  // Version proposals waiting for an answer (the owner's, or a contributor's own).
+  const proposals = await supabase()
+    .from("recipe_versions")
+    .select("id", { count: "exact", head: true })
+    .eq("book_id", bookId)
+    .not("proposed_at", "is", null)
+    .is("decision", null);
+  return (count ?? 0) + (proposals.error ? 0 : (proposals.count ?? 0));
 }
 
 export async function loadBody(recipeId: string): Promise<SubmissionBody> {

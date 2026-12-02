@@ -269,3 +269,17 @@ export async function setVersion(itemId: string, versionId: string | null) {
     .eq("id", itemId);
   if (error) throw new MealError(error.message);
 }
+
+/**
+ * A meal planned for a day ahead: a saved meal, not the tray, so planning
+ * never replaces the meal being put together. Resolves with its id.
+ */
+export async function createPlannedMeal(bookId: string, date: string): Promise<string> {
+  const { data, error } = await supabase()
+    .from("meals")
+    .insert({ book_id: bookId, title: "", date, status: "done" })
+    .select("id")
+    .single();
+  if (error) throw new MealError(error.message);
+  return data.id;
+}

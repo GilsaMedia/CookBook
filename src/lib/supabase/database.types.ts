@@ -777,10 +777,13 @@ export type Database = {
         Row: {
           book_id: string;
           created_at: string;
+          decision: string | null;
+          decision_note: string | null;
           id: string;
           ingredients: Json;
           is_default: boolean;
           name: string;
+          proposed_at: string | null;
           recipe_id: string;
           source_credit: string | null;
           steps: Json;
@@ -790,10 +793,13 @@ export type Database = {
         Insert: {
           book_id: string;
           created_at?: string;
+          decision?: string | null;
+          decision_note?: string | null;
           id?: string;
           ingredients?: Json;
           is_default?: boolean;
           name?: string;
+          proposed_at?: string | null;
           recipe_id: string;
           source_credit?: string | null;
           steps?: Json;
@@ -803,10 +809,13 @@ export type Database = {
         Update: {
           book_id?: string;
           created_at?: string;
+          decision?: string | null;
+          decision_note?: string | null;
           id?: string;
           ingredients?: Json;
           is_default?: boolean;
           name?: string;
+          proposed_at?: string | null;
           recipe_id?: string;
           source_credit?: string | null;
           steps?: Json;
@@ -1312,6 +1321,11 @@ export type Database = {
       };
       approve_as_version: { Args: { p_recipe: string; p_target: string }; Returns: string };
       purge_rejected: { Args: { p_book: string }; Returns: number };
+      accept_version_proposal: { Args: { p_version: string }; Returns: string };
+      decline_version_proposal: {
+        Args: { p_note?: string; p_version: string };
+        Returns: undefined;
+      };
     };
     Enums: {
       dish_role: "main" | "side" | "salad" | "soup" | "dessert" | "pastry" | "spread" | "drink";

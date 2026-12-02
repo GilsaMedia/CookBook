@@ -130,6 +130,14 @@ function MealList() {
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-3xl font-semibold text-accent">{he.library.familyMeals}</h1>
+      {!isDemo && (
+        <Link
+          href="/plan"
+          className="press -mt-2 flex h-11 w-fit items-center text-base font-semibold text-accent"
+        >
+          {he.plan.link}
+        </Link>
+      )}
       {body}
     </div>
   );

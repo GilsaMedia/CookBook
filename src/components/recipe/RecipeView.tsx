@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AddToMealButton } from "@/components/meals/AddToMealButton";
 import { RecipeImage } from "@/components/recipe/RecipeImage";
 import { MarksPanel } from "@/components/recipe/MarksPanel";
@@ -10,9 +10,11 @@ import { ServingsStepper } from "@/components/recipe/ServingsStepper";
 import { TagsEditor } from "@/components/recipe/TagsEditor";
 import { WarningChip } from "@/components/recipe/WarningChip";
 import { he } from "@/i18n/he";
-import { isDemo } from "@/lib/demo";
+import { getCurrentBook } from "@/lib/data/book";
+import { isDemo, withBase } from "@/lib/demo";
 import { formatMinutes, hostOf } from "@/lib/recipes/format";
 import { scaleFactor, scaleText } from "@/lib/recipes/scale";
+import { whatsappLink } from "@/lib/share";
 import type { RecipeDetail } from "@/lib/recipes/types";
 import { applyVersion, pickVersion, type RecipeVersion } from "@/lib/recipes/versions";
 
@@ -31,6 +33,19 @@ export function RecipeView({
 }) {
   const [versions, setVersions] = useState(initialVersions);
   const [tags, setTags] = useState(base.tags);
+  // A contributor of this recipe's book can send a version to its owner.
+  const [canPropose, setCanPropose] = useState(false);
+  useEffect(() => {
+    if (isDemo || !base.bookId) return;
+    let live = true;
+    getCurrentBook().then(
+      (b) => live && setCanPropose(!!b && b.id === base.bookId && b.role === "contributor"),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [base.bookId]);
   // Opens on the person's default version, if they set one.
   const [versionId, setVersionId] = useState<string | null>(
     () => pickVersion(initialVersions, null)?.id ?? null,
@@ -164,6 +179,19 @@ export function RecipeView({
             {he.recipe.share}
           </Link>
         )}
+        {!isDemo && (
+          <a
+            href={whatsappLink(
+              `${recipe.title}\n${new URL(withBase(`/recipe?id=${recipe.id}`), window.location.origin)}`,
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="press flex h-11 items-center text-sm font-semibold text-accent"
+          >
+            {he.recipe.whatsapp}
+            <span className="sr-only"> {he.recipe.opensInNewTab}</span>
+          </a>
+        )}
         <button
           type="button"
           onClick={() => window.print()}
@@ -181,6 +209,7 @@ export function RecipeView({
             selectedId={versionId}
             onSelect={setVersionId}
             onChange={setVersions}
+            canPropose={canPropose}
           />
         </div>
       )}
