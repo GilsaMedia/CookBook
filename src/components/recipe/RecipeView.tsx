@@ -7,6 +7,7 @@ import { RecipeImage } from "@/components/recipe/RecipeImage";
 import { MarksPanel } from "@/components/recipe/MarksPanel";
 import { VersionPanel } from "@/components/recipe/VersionPanel";
 import { ServingsStepper } from "@/components/recipe/ServingsStepper";
+import { TagsEditor } from "@/components/recipe/TagsEditor";
 import { WarningChip } from "@/components/recipe/WarningChip";
 import { he } from "@/i18n/he";
 import { isDemo } from "@/lib/demo";
@@ -29,6 +30,7 @@ export function RecipeView({
   initialVersions?: RecipeVersion[];
 }) {
   const [versions, setVersions] = useState(initialVersions);
+  const [tags, setTags] = useState(base.tags);
   // Opens on the person's default version, if they set one.
   const [versionId, setVersionId] = useState<string | null>(
     () => pickVersion(initialVersions, null)?.id ?? null,
@@ -93,7 +95,7 @@ export function RecipeView({
               {c}
             </span>
           ))}
-          {recipe.tags.map((t) => (
+          {tags.map((t) => (
             <span key={t} className={tagChip}>
               {t}
             </span>
@@ -142,6 +144,14 @@ export function RecipeView({
       )}
 
       {!isDemo && <MarksPanel recipeId={recipe.id} />}
+      {!isDemo && recipe.bookId && (
+        <TagsEditor
+          recipeId={recipe.id}
+          bookId={recipe.bookId}
+          initial={base.tags}
+          onChange={setTags}
+        />
+      )}
 
       <div className="flex gap-3">
         <AddToMealButton recipeId={recipe.id} bookId={recipe.bookId ?? null} />

@@ -5,6 +5,7 @@ import { he } from "@/i18n/he";
 import { AiError, importRecipe } from "@/lib/ai/client";
 import type { ImportResponse } from "@/lib/ai/schema";
 import { videoSite } from "@/lib/ai/video-sites";
+import { PhotoError, preparePhoto } from "@/lib/import/photo";
 
 const field =
   "block w-full rounded-xl border border-rule bg-white px-4 text-base text-ink outline-none focus:border-accent";
@@ -20,7 +21,9 @@ export function ImportForm({
   bookId: string;
   onImported: (res: ImportResponse) => void;
 }) {
-  const [kind, setKind] = useState<"url" | "text">("url");
+  const [kind, setKind] = useState<"url" | "text" | "photo">("url");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preparing, setPreparing] = useState(false);
   const [url, setUrl] = useState("");
   const [text, setText] = useState("");
   const [working, setWorking] = useState(false);
@@ -28,14 +31,28 @@ export function ImportForm({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const input = (kind === "url" ? url : text).trim();
-    if (!input) return;
+    const typed = (kind === "url" ? url : text).trim();
+    if (kind === "photo" ? !photo : !typed) return;
     setWorking(true);
     setError(undefined);
     try {
+      let input = typed;
+      if (kind === "photo") {
+        setPreparing(true);
+        input = await preparePhoto(photo!);
+        setPreparing(false);
+      }
       onImported(await importRecipe(bookId, kind, input));
     } catch (err) {
-      const code = err instanceof AiError ? err.code : "default";
+      setPreparing(false);
+      const code =
+        err instanceof AiError
+          ? err.code
+          : err instanceof PhotoError
+            ? err.message === "too_large"
+              ? "photo_too_large"
+              : err.message
+            : "default";
       setError(he.importer.errors[code] ?? he.importer.errors.default);
       setWorking(false);
     }
@@ -64,9 +81,32 @@ export function ImportForm({
         >
           {he.importer.fromText}
         </button>
+        <button
+          type="button"
+          aria-pressed={kind === "photo"}
+          onClick={() => setKind("photo")}
+          className={tab(kind === "photo")}
+        >
+          {he.importer.fromPhoto}
+        </button>
       </div>
 
-      {kind === "url" ? (
+      {kind === "photo" ? (
+        <label className="flex flex-col gap-2">
+          <span className="text-sm font-medium">{he.importer.photoLabel}</span>
+          <span className="text-sm text-muted">{he.importer.photoHint}</span>
+          <span className="press flex h-12 items-center justify-center rounded-full bg-white px-5 text-base font-semibold text-accent ring-1 ring-rule">
+            {photo ? he.importer.photoChosen(photo.name) : he.importer.photoChoose}
+          </span>
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+            className="sr-only"
+          />
+        </label>
+      ) : kind === "url" ? (
         <label className="flex flex-col gap-2">
           <span className="text-sm font-medium">{he.importer.linkLabel}</span>
           <input
@@ -95,7 +135,7 @@ export function ImportForm({
       )}
 
       <button
-        disabled={working || !(kind === "url" ? url : text).trim()}
+        disabled={working || (kind === "photo" ? !photo : !(kind === "url" ? url : text).trim())}
         className="press h-12 rounded-full bg-accent text-base font-semibold text-white disabled:opacity-60"
       >
         {he.importer.submit}
@@ -107,9 +147,13 @@ export function ImportForm({
             aria-hidden="true"
             className="size-4 animate-spin rounded-full border-2 border-accent border-t-transparent"
           />
-          {kind === "url" && videoSite(url.trim())
-            ? he.importer.workingVideo(videoSite(url.trim())!)
-            : he.importer.working}
+          {kind === "photo"
+            ? preparing
+              ? he.importer.photoPreparing
+              : he.importer.workingPhoto
+            : kind === "url" && videoSite(url.trim())
+              ? he.importer.workingVideo(videoSite(url.trim())!)
+              : he.importer.working}
         </p>
       )}
       {error && (

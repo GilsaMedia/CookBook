@@ -28,15 +28,17 @@ async function callOnce(body: object): Promise<ImportResponse> {
 }
 
 /**
- * Asks the AI to structure a recipe from a link or pasted text. All access
+ * Asks the AI to structure a recipe from a link, pasted text or a photo (base64 JPEG). All access
  * checks happen on the server; this only retries once on a bad answer.
  */
 export async function importRecipe(
   bookId: string,
-  kind: "url" | "text",
+  kind: "url" | "text" | "photo",
   input: string,
 ): Promise<ImportResponse> {
-  const body = { task: kind === "url" ? "import_url" : "structure_recipe", bookId, input };
+  const task =
+    kind === "url" ? "import_url" : kind === "photo" ? "structure_photo" : "structure_recipe";
+  const body = { task, bookId, input };
   try {
     return await callOnce(body);
   } catch (e) {

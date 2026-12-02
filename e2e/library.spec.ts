@@ -206,3 +206,30 @@ test("heart a recipe, note that it worked, and find it under מועדפים", as
   await page.getByRole("button", { name: /^מועדפים/ }).click();
   await expect(page.getByRole("list", { name: "מתכונים" }).getByRole("listitem")).toHaveCount(1);
 });
+
+test("what can I make with…: recipes that use everything typed", async ({ page }) => {
+  await signInWithSampleBook(page);
+  await page.getByRole("button", { name: "מה אפשר להכין?" }).click();
+  await page.getByLabel(/מה יש לך בבית/).fill("עדשים, גזר");
+  const found = page.getByRole("list", { name: "מתכונים שמתאימים" });
+  await expect(found.getByRole("link", { name: "מרק עדשים כתומות" })).toBeVisible();
+  // Ingredients that no recipe combines find nothing.
+  await page.getByLabel(/מה יש לך בבית/).fill("עדשים, שוקולד");
+  await expect(page.getByText("אין בספר מתכון שמשתמש בכל אלה.")).toBeVisible();
+});
+
+test("the owner tags a recipe and finds it by the tag in the library", async ({ page }) => {
+  await signInWithSampleBook(page);
+  await page
+    .getByRole("list", { name: "מתכונים" })
+    .getByRole("link", { name: /מרק עדשים/ })
+    .click();
+  await page.getByLabel("הוספת תגית").fill("לשבת, מהיר");
+  await page.getByRole("button", { name: "הוספה", exact: true }).click();
+  await expect(page.getByRole("button", { name: "הסרת התגית לשבת" })).toBeVisible();
+
+  await page.goto("/");
+  const chip = page.getByRole("button", { name: /^לשבת/ });
+  await chip.click();
+  await expect(page.getByRole("list", { name: "מתכונים" }).getByRole("listitem")).toHaveCount(1);
+});

@@ -24,6 +24,7 @@ import {
   watchSession,
   type CookRow,
 } from "@/lib/data/cook";
+import { ingredientsInStep } from "@/lib/cook-links";
 import { clampStep, cookProgress, CookSync, type CookSnapshot } from "@/lib/cook";
 import { isDemo } from "@/lib/demo";
 import { scaleFactor, scaleText } from "@/lib/recipes/scale";
@@ -193,6 +194,11 @@ function Cook({ recipe: plain, versions }: { recipe: RecipeDetail; versions: Rec
   const step = clampStep(snap.step, count);
   const last = Math.max(0, count - 1);
   const progress = cookProgress(recipe.ingredients, snap.checked);
+  // The ingredients this step uses, to tick off right where they're needed.
+  const inStep = useMemo(
+    () => (count > 0 ? ingredientsInStep(recipe.steps[step].text, recipe.ingredients) : []),
+    [recipe, step, count],
+  );
 
   function goTo(target: number) {
     const next = clampStep(target, count);
@@ -335,6 +341,30 @@ function Cook({ recipe: plain, versions }: { recipe: RecipeDetail; versions: Rec
                 {recipe.steps[step].text}
               </motion.p>
             </AnimatePresence>
+          )}
+          {phase !== "loading" && count > 0 && inStep.length > 0 && (
+            <div className="mt-6 flex flex-col gap-2" data-testid="in-this-step">
+              <h2 className="text-base font-semibold text-muted">{he.cook.inThisStep}</h2>
+              <ul className="flex flex-wrap gap-2">
+                {inStep.map((i) => {
+                  const done = snap.checked.includes(i.id);
+                  return (
+                    <li key={i.id}>
+                      <button
+                        type="button"
+                        aria-pressed={done}
+                        onClick={() => toggle(i.id)}
+                        className={`press flex min-h-11 items-center rounded-full px-4 text-base ring-1 ring-rule ${
+                          done ? "bg-paper text-muted line-through" : "bg-white"
+                        }`}
+                      >
+                        {i.displayText}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
         </section>
 

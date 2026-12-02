@@ -157,6 +157,7 @@ export function assembleRecipe(input: {
     ingredients: ingredients.map((i) => ({
       id: i.id,
       displayText: i.display_text,
+      canonicalName: i.canonical_name,
       optional: i.optional,
     })),
     steps: steps.map((s) => ({ id: s.id, text: s.text })),

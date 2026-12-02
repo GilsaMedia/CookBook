@@ -51,7 +51,9 @@ describe("applyVersion", () => {
   it("swaps ingredients and steps, keeps the title, and keeps the credit", () => {
     const out = applyVersion(recipe, v("a"));
     expect(out.title).toBe("עוגה");
-    expect(out.ingredients).toEqual([{ id: "i1", displayText: "1 כוס סוכר", optional: false }]);
+    expect(out.ingredients).toEqual([
+      { id: "i1", displayText: "1 כוס סוכר", canonicalName: null, optional: false },
+    ]);
     expect(out.steps).toEqual([{ id: "s1", text: "מערבבים" }]);
     expect(out.sourceName).toBe("סבתא");
   });

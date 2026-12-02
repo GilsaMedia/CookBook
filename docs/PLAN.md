@@ -477,6 +477,20 @@ Complete a meal from this book's recipes by rules, and say why each dish was pic
 ✅ src/lib/meals/builder.ts, builder.test.ts, src/components/meals/MenuBuilder.tsx, MealView.tsx, e2e/meals.spec.ts
 ```
 
+### Prompt 13 — Photo import, ingredient search, tags, step links
+
+```text
+## Target State
+- Photo import: a "מתמונה" tab on the add screen. The app re-encodes the photo as a JPEG (1600 px, shrunk until it fits), the `ai` Edge Function checks it (a base64 JPEG) and passes it to the AI server's `structure_photo` job, which saves it as photo.jpg in a private folder and has Claude read it (only a real JPEG, 1.6 MB at most). The result opens the usual review screen.
+- "מה אפשר להכין?" in the library: type ingredients; recipes that use all of them, fewest other purchases first; staples at home don't count as missing (src/lib/search/pantry-match.ts).
+- Free tags: the owner adds and removes tags on the recipe page (commas add several); the library already filters by tag. Migration 20261202130000 keeps tags to 20 short ones.
+- Cook mode lists the ingredients each step uses under the step, tappable to tick off (src/lib/cook-links.ts: Hebrew names, plural, prefixes; a noun shared by two ingredients is left alone).
+
+## Progress
+✅ ai-server/tasks.mjs + server.mjs (structure_photo), supabase/functions/ai, src/lib/import/photo.ts, ImportForm.tsx, cook-links.ts, pantry-match.ts, WhatCanIMake.tsx, TagsEditor.tsx, supabase/tests/tags.test.ts
+Deploy: the ai-server files go to ~/apps/cookbook-ai and the service restarts; `functions deploy ai`.
+```
+
 ### Phase 2 prompts (outline — run in this order)
 
 Write each in the same shape as the prompts above when you reach it. The scope for each:

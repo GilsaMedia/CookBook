@@ -121,3 +121,30 @@ test("cook mode follows the cook from the phone to a second screen, and back", a
   await expect(phone.getByRole("heading", { level: 1 })).toHaveText(/^שלב 1 מתוך/);
   await expect(phone.getByRole("dialog")).toBeHidden();
 });
+
+test("each step shows the ingredients it uses, and ticking one checks it in the panel", async ({
+  page,
+}) => {
+  const email = await signIn(page);
+  execFileSync("node", ["scripts/seed-sample-book.mjs", email], { stdio: "inherit" });
+  await page.goto("/");
+  await page
+    .getByRole("list", { name: "מתכונים" })
+    .getByRole("link", { name: /מרק עדשים כתומות/ })
+    .click();
+  await page.getByRole("link", { name: "מצב בישול" }).click();
+
+  // Step 1: "…ומטגנים את הבצל…" uses the onion.
+  const here = page.getByTestId("in-this-step");
+  await expect(here).toBeVisible();
+  const onion = here.getByRole("button", { name: /בצל/ });
+  await expect(onion).toHaveAttribute("aria-pressed", "false");
+  await onion.click();
+  await expect(onion).toHaveAttribute("aria-pressed", "true");
+
+  // Step 2 names garlic and carrot, not the onion.
+  await page.getByRole("button", { name: "השלב הבא" }).click();
+  await expect(here.getByRole("button", { name: /שום/ })).toBeVisible();
+  await expect(here.getByRole("button", { name: /גזר/ })).toBeVisible();
+  await expect(here.getByRole("button", { name: /בצל/ })).toHaveCount(0);
+});
