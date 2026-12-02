@@ -48,5 +48,5 @@ test("a contributor's recipes wait for the owner: approve one, reject one with a
   await dana.goto("/inbox");
   await expect(dana.getByText(/נדחה: חסרות כמויות/)).toBeVisible();
   await gil.goto("/");
-  await expect(gil.getByRole("link", { name: /פשטידת תרד/ })).toBeVisible();
+  await expect(gil.getByRole("link", { name: /פשטידת תרד/ }).first()).toBeVisible();
 });
