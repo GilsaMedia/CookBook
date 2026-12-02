@@ -37,7 +37,8 @@ afterAll(cleanupUsers);
 async function dish(recipeId: string, extra: Record<string, unknown> = {}) {
   const { data: m } = await admin()
     .from("meals")
-    .insert({ book_id: owner.bookId, title: "ארוחה" })
+    // A book has one draft meal (its tray), so these are saved meals.
+    .insert({ book_id: owner.bookId, title: "ארוחה", status: "done" })
     .select("id")
     .single();
   const { data: i, error } = await admin()
