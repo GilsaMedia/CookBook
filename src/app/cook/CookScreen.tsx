@@ -10,6 +10,8 @@ import { IngredientsSheet } from "@/components/cook/IngredientsSheet";
 import { ServingsStepper } from "@/components/recipe/ServingsStepper";
 import { he } from "@/i18n/he";
 import { getRecipe } from "@/lib/data";
+import { listVersions } from "@/lib/data/versions";
+import { applyVersion, pickVersion, type RecipeVersion } from "@/lib/recipes/versions";
 import {
   checkIngredient,
   endSession,
@@ -36,15 +38,20 @@ export function CookScreen() {
 }
 
 type Loaded =
-  { status: "loading" } | { status: "error" } | { status: "ready"; recipe: RecipeDetail | null };
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; recipe: RecipeDetail | null; versions: RecipeVersion[] };
 
 function CookLoader({ id }: { id: string }) {
   const [state, setState] = useState<Loaded>({ status: "loading" });
 
   useEffect(() => {
     let live = true;
-    getRecipe(id).then(
-      (recipe) => live && setState({ status: "ready", recipe }),
+    Promise.all([
+      getRecipe(id),
+      isDemo ? Promise.resolve([]) : listVersions(id).catch(() => [] as RecipeVersion[]),
+    ]).then(
+      ([recipe, versions]) => live && setState({ status: "ready", recipe, versions }),
       () => live && setState({ status: "error" }),
     );
     return () => {
@@ -70,7 +77,7 @@ function CookLoader({ id }: { id: string }) {
         </Link>
       </div>
     );
-  return <Cook recipe={state.recipe} />;
+  return <Cook recipe={state.recipe} versions={state.versions} />;
 }
 
 /**
@@ -79,13 +86,21 @@ function CookLoader({ id }: { id: string }) {
  * storing fails (offline, or an older database), cooking goes on on this
  * screen alone.
  */
-function Cook({ recipe: base }: { recipe: RecipeDetail }) {
+function Cook({ recipe: plain, versions }: { recipe: RecipeDetail; versions: RecipeVersion[] }) {
   const router = useRouter();
+  // The version the recipe page was showing (?version=), else the person's default.
+  const asked = useSearchParams().get("version");
+  const base = useMemo(
+    () => applyVersion(plain, pickVersion(versions, asked)),
+    [plain, versions, asked],
+  );
   // Servings: the recipe's own, or what the recipe page was set to (?servings=).
   const original = base.servings ? Math.round(base.servings) : null;
-  const asked = Number(useSearchParams().get("servings"));
+  const askedServings = Number(useSearchParams().get("servings"));
   const [chosen, setChosen] = useState<number | null>(
-    original && Number.isInteger(asked) && asked >= 1 && asked <= 99 ? asked : original,
+    original && Number.isInteger(askedServings) && askedServings >= 1 && askedServings <= 99
+      ? askedServings
+      : original,
   );
   // Ingredient ids stay the same, so checks survive a change of servings.
   const recipe = useMemo(() => {
