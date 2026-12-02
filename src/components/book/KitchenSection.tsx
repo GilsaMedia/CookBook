@@ -46,7 +46,8 @@ export function KitchenSection({ bookId }: { bookId: string }) {
       >
         −
       </button>
-      <output className="min-w-8 text-center text-lg font-bold tabular-nums">{kitchen[key]}</output>
+      {/* A span, not <output>: output is a "status" live region, and this page has one message of its own. */}
+      <span className="min-w-8 text-center text-lg font-bold tabular-nums">{kitchen[key]}</span>
       <button
         type="button"
         aria-label={t.more(what)}
