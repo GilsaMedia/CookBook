@@ -55,6 +55,10 @@ begin
   on conflict (user_id, recipe_id) do update
     set cooked_count = public.recipe_marks.cooked_count + 1, last_cooked_at = now()
   returning * into result;
+  -- No such recipe (or none this person can see): say so, don't pretend.
+  if result.recipe_id is null then
+    raise exception 'recipe not found' using errcode = 'P0002';
+  end if;
   return result;
 end;
 $$;
