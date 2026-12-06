@@ -139,6 +139,16 @@ export const he = {
     servingsFewer: "פחות מנות",
     servingsMore: "יותר מנות",
     servingsScaled: (original: number) => `המתכון המקורי: ${original} מנות`,
+    photo: {
+      label: "תמונה",
+      add: "הוספת תמונה",
+      change: "החלפת תמונה",
+      remove: "הסרת התמונה",
+      pick: "בחירת תמונה",
+      saving: "שומרים…",
+      notImage: "הקובץ אינו תמונה.",
+      failed: "השמירה לא הצליחה. נסו שוב.",
+    },
     tags: {
       label: "תגיות",
       add: "הוספת תגית",

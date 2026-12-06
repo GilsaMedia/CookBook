@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AddToMealButton } from "@/components/meals/AddToMealButton";
 import { RecipeImage } from "@/components/recipe/RecipeImage";
+import { PhotoEditor } from "@/components/recipe/PhotoEditor";
 import { MarksPanel } from "@/components/recipe/MarksPanel";
 import { VersionPanel } from "@/components/recipe/VersionPanel";
 import { ServingsStepper } from "@/components/recipe/ServingsStepper";
@@ -33,6 +34,9 @@ export function RecipeView({
 }) {
   const [versions, setVersions] = useState(initialVersions);
   const [tags, setTags] = useState(base.tags);
+  // After the owner changes the photo, show the new one (and drop the old credit).
+  const [photo, setPhoto] = useState<{ url: string | null } | null>(null);
+  const [photoSaved, setPhotoSaved] = useState(false);
   // A contributor of this recipe's book can send a version to its owner.
   const [canPropose, setCanPropose] = useState(false);
   useEffect(() => {
@@ -51,6 +55,8 @@ export function RecipeView({
     () => pickVersion(initialVersions, null)?.id ?? null,
   );
   const recipe = applyVersion(base, versions.find((v) => v.id === versionId) ?? null);
+  const imageUrl = photo ? photo.url : recipe.imageUrl;
+  const imageCredit = photoSaved ? null : recipe.imageCredit;
   const original = recipe.servings ? Math.round(recipe.servings) : null;
   const [chosen, setChosen] = useState<number | null>(original);
   const factor = scaleFactor(original, chosen);
@@ -100,18 +106,18 @@ export function RecipeView({
       <figure className="flex flex-col gap-1">
         <RecipeImage
           id={recipe.id}
-          url={recipe.imageUrl}
+          url={imageUrl}
           className="-mx-4 aspect-[4/3] max-h-[50vh] w-[calc(100%_+_2rem)] max-w-none md:mx-0 md:aspect-[16/9] md:w-full md:rounded-3xl"
         />
-        {recipe.imageCredit && (
+        {imageCredit && (
           <figcaption className="text-xs text-muted">
             <a
-              href={recipe.imageCredit.sourceUrl}
+              href={imageCredit.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="underline-offset-2 hover:underline"
             >
-              {he.recipe.photoCredit(recipe.imageCredit.author, recipe.imageCredit.license)}
+              {he.recipe.photoCredit(imageCredit.author, imageCredit.license)}
             </a>
           </figcaption>
         )}
@@ -221,6 +227,15 @@ export function RecipeView({
       )}
       {!isDemo && recipe.bookId && (
         <div className="print:hidden">
+          <PhotoEditor
+            recipeId={recipe.id}
+            bookId={recipe.bookId}
+            hasPhoto={!!imageUrl}
+            onChange={(url) => {
+              setPhoto({ url });
+              setPhotoSaved(true);
+            }}
+          />
           <TagsEditor
             recipeId={recipe.id}
             bookId={recipe.bookId}
