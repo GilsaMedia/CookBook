@@ -560,7 +560,7 @@ Deploy: db push.
 - The owner can add, change or remove a recipe's photo on the recipe page. The picture is shrunk to a JPEG on the device, the new file goes up before the old one goes, and a photo credit is dropped once the photo is replaced. No migration: the existing storage and recipe_images policies already allow editors.
 
 ## Progress
-✅ src/lib/data/photos.ts, PhotoEditor.tsx, RecipeView.tsx, i18n
+✅ src/lib/data/photos.ts(+test), PhotoEditor.tsx, RecipeView.tsx, i18n, e2e/photos.spec.ts
 ```
 
 ### Phase 2 prompts (outline — run in this order)
